@@ -26,6 +26,8 @@ export const ARTICLE_MDX_COMPONENT_NAMES = [
   "CityWalkMap",
   "FunctionCallingSteps",
   "MarketStudy",
+  "KosWhiteboard",
+  "ArticleWidget",
 ] as const;
 
 export type ArticleMdxComponentName =

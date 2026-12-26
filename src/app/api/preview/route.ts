@@ -38,6 +38,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Preview not found or expired." }, { status: 404 });
   }
 
+  // Cookie-free embedded preview route for Umeda Creation Studio split-pane iframe
+  if (request.nextUrl.searchParams.get("embed") === "1") {
+    const embedUrl = new URL("/blog/preview", request.url);
+    embedUrl.searchParams.set("id", previewId);
+    embedUrl.searchParams.set("token", previewToken);
+    if (providedSecret) embedUrl.searchParams.set("secret", providedSecret);
+    embedUrl.searchParams.set("embed", "1");
+    return NextResponse.redirect(embedUrl);
+  }
+
   const dm = await draftMode();
   dm.enable();
 

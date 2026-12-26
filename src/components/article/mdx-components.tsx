@@ -4,10 +4,13 @@ import {
   ARTICLE_MDX_COMPONENT_NAMES,
   type ArticleMdxComponentName,
 } from "@/lib/article/mdx-component-manifest";
+import type { RemoteBlogEmbed } from "@/lib/blog-source";
+import type { WhiteboardSnapshotData } from "./KosWhiteboard";
 
 interface CreateArticleMdxComponentsOptions {
   componentNames: ArticleMdxComponentName[];
   useChannelInkHeadings: boolean;
+  embeds?: RemoteBlogEmbed[];
 }
 
 type MdxComponent = ComponentType<any>;
@@ -68,6 +71,10 @@ const componentLoaders = {
     (await import("./mdx-client-components")).FunctionCallingSteps,
   MarketStudy: async () =>
     (await import("@content/components/finance/MarketStudy")).MarketStudy,
+  KosWhiteboard: async () =>
+    (await import("./KosWhiteboard")).KosWhiteboard,
+  ArticleWidget: async () =>
+    (await import("./ArticleWidget")).ArticleWidget,
 } satisfies Record<ArticleMdxComponentName, MdxComponentLoader>;
 
 // Keep the manifest and runtime loaders exhaustive in both directions.
@@ -80,7 +87,9 @@ ARTICLE_MDX_COMPONENT_NAMES.forEach((name) => {
 export async function createArticleMdxComponents({
   componentNames,
   useChannelInkHeadings,
+  embeds = [],
 }: CreateArticleMdxComponentsOptions) {
+  const embedById = new Map(embeds.map((e) => [e.id, e]));
   const components: Record<string, MdxComponent> = {
     h2: ({ children, ...props }) => (
       <h2
@@ -123,6 +132,43 @@ export async function createArticleMdxComponents({
             {children}
           </Component>
         );
+        return;
+      }
+
+      if (name === "KosWhiteboard") {
+        components[name] = ({ id, title, height, snapshot, ...props }) => {
+          const matched = typeof id === "string" ? embedById.get(id) : undefined;
+          const resolvedSnapshot =
+            snapshot ??
+            (matched?.kind === "whiteboard" ? (matched.snapshot as WhiteboardSnapshotData) : null);
+          return (
+            <Component
+              id={id}
+              title={title ?? matched?.title}
+              height={height ?? matched?.height}
+              snapshot={resolvedSnapshot}
+              {...props}
+            />
+          );
+        };
+        return;
+      }
+
+      if (name === "ArticleWidget") {
+        components[name] = ({ id, title, height, bundleHtml, ...props }) => {
+          const matched = typeof id === "string" ? embedById.get(id) : undefined;
+          const resolvedHtml =
+            bundleHtml ?? (matched?.kind === "widget" ? matched.bundle_html : undefined);
+          return (
+            <Component
+              id={id}
+              title={title ?? matched?.title}
+              height={height ?? matched?.height}
+              bundleHtml={resolvedHtml}
+              {...props}
+            />
+          );
+        };
         return;
       }
 

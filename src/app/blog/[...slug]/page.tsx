@@ -64,7 +64,7 @@ export default async function PostPage({ params }) {
         notFound();
     }
 
-    const { frontmatter, content, components, isDraftPreview } = postData;
+    const { frontmatter, content, components, embeds, isDraftPreview } = postData;
     const isTechChannel = frontmatter.channel === 'tech';
     const isLifeChannel = frontmatter.channel === 'life';
     const isFinanceChannel = frontmatter.channel === 'finance';
@@ -74,6 +74,7 @@ export default async function PostPage({ params }) {
     const mdxComponents = await createArticleMdxComponents({
         componentNames: components,
         useChannelInkHeadings: isTechChannel || isLifeChannel,
+        embeds,
     });
     const channelConfig = frontmatter.channel ? CHANNELS_CONFIG[frontmatter.channel as keyof typeof CHANNELS_CONFIG] : null;
     const columnConfig = channelConfig && frontmatter.column ? channelConfig.columns[frontmatter.column] : null;
