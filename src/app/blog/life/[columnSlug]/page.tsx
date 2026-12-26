@@ -1,5 +1,5 @@
 // src/app/blog/life/[columnSlug]/page.jsx
-import { getPostsByColumn } from '@/lib/post';
+import { fetchPostsByColumn } from '@/lib/blog-source';
 import { generateColumnStaticParams, generateColumnMetadata, validateChannelColumn } from '@/lib/route-utils';
 import { generateColumnStructuredData } from '@/lib/seo-utils';
 import { CHANNELS_CONFIG } from '@/lib/channels';
@@ -18,7 +18,7 @@ export async function generateStaticParams() {
 // 生成元数据
 export async function generateMetadata({ params }) {
     const { columnSlug } = await params;
-    const posts = getPostsByColumn(CHANNEL_KEY, columnSlug);
+    const posts = await fetchPostsByColumn(CHANNEL_KEY, columnSlug);
     return generateColumnMetadata(CHANNEL_KEY, columnSlug, posts);
 }
 
@@ -31,7 +31,7 @@ export default async function LifeColumnPage({ params }) {
     }
     
     const { channelConfig, columnConfig } = validation;
-    const posts = getPostsByColumn(CHANNEL_KEY, columnSlug);
+    const posts = await fetchPostsByColumn(CHANNEL_KEY, columnSlug);
     
     // 生成结构化数据
     const structuredData = generateColumnStructuredData(CHANNEL_KEY, columnSlug, channelConfig, columnConfig, posts);

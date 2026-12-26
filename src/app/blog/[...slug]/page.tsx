@@ -6,7 +6,11 @@ import { format, parseISO } from 'date-fns'; // 用于格式化日期
 import { zhCN } from 'date-fns/locale'; // 中文日期格式
 import { BookOpen, CalendarDays, Clock3, Map, Newspaper, UserRound } from 'lucide-react';
 
-import { getAllPostSlugs, getPostData } from '@/lib/post'; // 确保路径相对于您的项目结构正确
+import {
+    fetchAllPostSlugs,
+    fetchArticleRecommendations,
+    fetchPostData,
+} from '@/lib/blog-source';
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import { MDXRemote } from 'next-mdx-remote/rsc'; // 用于 App Router (RSC)渲染 MDX
 import { TableOfContents } from '@/components/ui/TableOfContents';
@@ -15,24 +19,26 @@ import { ArticleRelationGraph } from '@/components/article/ArticleRelationGraph'
 import { getArticleChannelStyle } from '@/components/article/article-channel-styles';
 import { createArticleMdxComponents } from '@/components/article/mdx-components';
 import { articleMdxOptions } from '@/lib/article/mdx-options';
-import { getArticleRecommendations } from '@/lib/article/recommendations';
 import {
     estimateReadingMinutes,
     getArticleMediaLabel,
     getArticleMediaType,
 } from '@/lib/article/rendering';
 
+// Allow newly published articles from Umeda to render on-demand via ISR without full rebuild
+export const dynamicParams = true;
+
 // 1. (必需) 为动态路由生成静态参数 (SSG)
 // 这个函数告诉 Next.js 在构建时要为哪些 slug 生成静态页面
 export async function generateStaticParams() {
-    const paths = await getAllPostSlugs();
+    const paths = await fetchAllPostSlugs();
     return paths;
 }
 
 // 2. 生成页面元数据
 export async function generateMetadata({ params }) {
     const { slug } = await params;
-    const postData = await getPostData(slug.join('/'));
+    const postData = await fetchPostData(slug.join('/'));
     if (!postData) {
         return {
             title: 'Post Not Found',
@@ -52,13 +58,13 @@ export async function generateMetadata({ params }) {
 // 3. 页面组件
 export default async function PostPage({ params }) {
     const { slug } = await params;
-    const postData = await getPostData(slug.join('/'));
+    const postData = await fetchPostData(slug.join('/'));
 
     if (!postData) {
         notFound();
     }
 
-    const { frontmatter, content, components } = postData;
+    const { frontmatter, content, components, isDraftPreview } = postData;
     const isTechChannel = frontmatter.channel === 'tech';
     const isLifeChannel = frontmatter.channel === 'life';
     const isFinanceChannel = frontmatter.channel === 'finance';
@@ -75,7 +81,7 @@ export default async function PostPage({ params }) {
     const readingMinutes = estimateReadingMinutes(content);
     const mediaType = getArticleMediaType(articleSlug, frontmatter);
     const mediaLabel = getArticleMediaLabel(mediaType);
-    const recommendations = getArticleRecommendations(frontmatter, articleSlug);
+    const recommendations = await fetchArticleRecommendations(frontmatter, articleSlug);
     const InteractiveHero = mediaType === 'interactive'
         ? (await import('@/components/article/mdx-client-components')).SketchyRAGOverview
         : null;
@@ -87,6 +93,17 @@ export default async function PostPage({ params }) {
             {...(isTechChannel && { 'data-tech-page': true })}
             {...(isLifeChannel && { 'data-life-page': true })}
         >
+            {isDraftPreview && (
+                <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-full border border-[var(--channel-border)] bg-[var(--channel-card)] px-4 py-2 text-xs font-medium text-[var(--channel-ink)] shadow-md">
+                    <span>Umeda 草稿预览模式（未公开发布）</span>
+                    <a
+                        href={`/api/preview/exit?redirect=${encodeURIComponent(`/blog/${articleSlug}`)}`}
+                        className="underline hover:opacity-80"
+                    >
+                        退出预览
+                    </a>
+                </div>
+            )}
             <div className="pt-20">
                 <div className="flex h-16 w-full items-center px-8 sm:px-10 lg:px-16 xl:px-24">
                     <div className={`flex flex-wrap items-center gap-x-2 gap-y-2 text-sm md:text-base ${currentStyle.headerMeta}`}>

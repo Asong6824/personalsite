@@ -1,5 +1,5 @@
 // src/app/blog/tech/page.jsx
-import { getPostsByChannel } from '@/lib/post';
+import { fetchPostsByChannel } from '@/lib/blog-source';
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import TechChannelLayout from '@/components/features/TechChannelLayout';
 
@@ -8,10 +8,10 @@ export const metadata = {
     description: '技术分享与学习笔记，包含Go语言、通用技术等专栏内容。',
 };
 
-export default function TechChannelPage() {
+export default async function TechChannelPage() {
     const channelKey = 'tech';
     const channelConfig = CHANNELS_CONFIG[channelKey];
-    const posts = getPostsByChannel(channelKey);
+    const posts = await fetchPostsByChannel(channelKey);
 
     return (
         <TechChannelLayout

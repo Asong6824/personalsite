@@ -1,5 +1,5 @@
 import { CHANNELS_CONFIG } from '@/lib/channels';
-import { getPostsByColumn } from '@/lib/post';
+import { fetchPostsByColumn } from '@/lib/blog-source';
 import ColumnsPageClient from '@/components/features/ColumnsPageClient';
 
 export default async function ColumnsPage() {
@@ -8,7 +8,7 @@ export default async function ColumnsPage() {
   
   for (const channelKey of Object.keys(CHANNELS_CONFIG)) {
     for (const columnKey of Object.keys(CHANNELS_CONFIG[channelKey].columns)) {
-      const posts = getPostsByColumn(channelKey, columnKey);
+      const posts = await fetchPostsByColumn(channelKey, columnKey);
       const columnConfig = CHANNELS_CONFIG[channelKey].columns[columnKey];
       
       allColumns.push({

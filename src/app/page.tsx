@@ -1,7 +1,7 @@
 import React from "react";
 import { Metadata } from "next";
 import HomeExperienceClient from "@/components/home/HomeExperienceClient";
-import { getSortedPostsData } from "@/lib/post";
+import { fetchSortedPostsData } from "@/lib/blog-source";
 import { SITE_WARM_BACKGROUND } from "@/lib/site-theme";
 
 export const metadata: Metadata = {
@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     },
 };
 
-export default function HomePage() {
-    const allPosts = getSortedPostsData();
+export default async function HomePage() {
+    const allPosts = await fetchSortedPostsData();
     const recentPosts = [...allPosts]
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 3);

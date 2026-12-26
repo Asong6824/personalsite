@@ -1,9 +1,9 @@
 import { CreativeInfiniteCanvas } from '@/components/creative/CreativeInfiniteCanvas';
 import { CHANNELS_CONFIG } from '@/lib/channels';
-import { getPostsByChannel } from '@/lib/post';
+import { fetchPostsByChannel } from '@/lib/blog-source';
 
-export default function CreativePage() {
-    const posts = getPostsByChannel('creative');
+export default async function CreativePage() {
+    const posts = await fetchPostsByChannel('creative');
     const columns = Object.entries(CHANNELS_CONFIG.creative.columns).map(([key, column]) => ({
         key,
         name: column.name,

@@ -1,9 +1,8 @@
 import Link from 'next/link';
 
 import { BlogKnowledgeMap } from '@/components/features/BlogKnowledgeMap';
-import { CONTENT_GRAPH_SLUGS } from '@/data/content-graph';
 import { CHANNELS_CONFIG } from '@/lib/channels';
-import { getSortedPostsData } from '@/lib/post';
+import { fetchBlogContentGraph, fetchSortedPostsData } from '@/lib/blog-source';
 
 export const metadata = {
     title: '博客 | 大盈若冲',
@@ -20,12 +19,15 @@ function formatDate(date: string) {
     return dateFormatter.format(new Date(date)).replaceAll('/', '.');
 }
 
-export default function BlogIndexPage() {
-    const allPosts = getSortedPostsData();
+export default async function BlogIndexPage() {
+    const [allPosts, contentGraph] = await Promise.all([
+        fetchSortedPostsData(),
+        fetchBlogContentGraph(),
+    ]);
     const latestPosts = [...allPosts]
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 12);
-    const contentGraphSlugs = new Set(CONTENT_GRAPH_SLUGS);
+    const contentGraphSlugs = new Set(contentGraph.trails.flatMap((trail) => trail.articles));
     const knowledgeMapPosts = allPosts
         .filter((post) => contentGraphSlugs.has(post.slug))
         .map((post) => ({
