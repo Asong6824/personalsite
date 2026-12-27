@@ -990,7 +990,7 @@ export const stampRecords: StampRecord[] = [
     stationId: "yamazaki",
     date: "2025/05/25",
     images: {
-      stamp: "/images/stamps/kyoto_B83A2E.png",
+      stamp: "",
     },
     size: "square",
   },

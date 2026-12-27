@@ -1,7 +1,6 @@
-// src/components/layout/Navbar.tsx
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -26,10 +25,16 @@ function NavPendingIndicator({ active }: { active: boolean }) {
 const Navbar = () => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [hidden, setHidden] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+    const [isEmbeddedPreview, setIsEmbeddedPreview] = useState(false);
     const [pendingHref, setPendingHref] = useState<string | null>(null);
+    const navRef = useRef<HTMLElement | null>(null);
     const pathname = usePathname();
     const shouldReduceMotion = useReducedMotion();
     const { scrollY } = useScroll();
+
+    const isHomePage = pathname === '/';
+    const isDarkImmersive = pathname.startsWith('/blog/life/bookshelf');
 
     const activeHref = useMemo(() => {
         const matchingLinks = NAVBAR_LINKS
@@ -41,6 +46,14 @@ const Navbar = () => {
 
     useEffect(() => {
         setPendingHref(null);
+        setIsMobileMenuOpen(false);
+        setHidden(false);
+        if (pathname === '/blog/preview') {
+            const params = new URLSearchParams(window.location.search);
+            setIsEmbeddedPreview(params.get('embed') === '1');
+        } else {
+            setIsEmbeddedPreview(false);
+        }
     }, [pathname]);
 
     useEffect(() => {
@@ -55,15 +68,31 @@ const Navbar = () => {
         return () => window.clearTimeout(timeout);
     }, [pendingHref]);
 
+    useEffect(() => {
+        const navEl = navRef.current;
+        if (!navEl) return;
+        if (hidden) {
+            navEl.setAttribute('inert', '');
+        } else {
+            navEl.removeAttribute('inert');
+        }
+    }, [hidden]);
+
     useMotionValueEvent(scrollY, "change", (latest) => {
         const previous = scrollY.getPrevious() ?? 0;
-        if (latest > previous && latest > 80) {
+        setScrolled(latest > 16);
+
+        const hasFocusInside = navRef.current?.contains(document.activeElement);
+        if (latest > previous && latest > 80 && !hasFocusInside && !isMobileMenuOpen) {
             setHidden(true);
-            setIsMobileMenuOpen(false);
         } else {
             setHidden(false);
         }
     });
+
+    if (isEmbeddedPreview) {
+        return null;
+    }
 
     const scrollToSection = (sectionIdWithHash: string) => {
         const sectionId = sectionIdWithHash.startsWith('#') ? sectionIdWithHash : `#${sectionIdWithHash}`;
@@ -73,8 +102,6 @@ const Navbar = () => {
             const navbarHeight = document.querySelector('nav')?.offsetHeight || 80;
             const sectionTop = sectionElement.getBoundingClientRect().top + window.pageYOffset - navbarHeight;
             window.scrollTo({ top: sectionTop, behavior: 'smooth' });
-        } else {
-            console.warn(`Scroll target section with ID "${sectionId}" not found on current page.`);
         }
     };
 
@@ -108,105 +135,130 @@ const Navbar = () => {
         }
     };
 
+    const navSurfaceClass = isHomePage
+        ? 'bg-transparent'
+        : isDarkImmersive
+            ? 'bg-site-zinc-900/80 backdrop-blur-md border-b border-site-stone-50/12'
+            : scrolled || isMobileMenuOpen
+                ? 'bg-[var(--site-page-bg)]/92 backdrop-blur-md border-b border-[var(--site-nav-border)]'
+                : 'bg-transparent';
+
+    const navThemeStyle = isDarkImmersive
+        ? ({
+            '--site-nav-ink': 'var(--color-site-stone-100)',
+            '--site-nav-muted': 'var(--color-site-stone-300)',
+            '--site-nav-hover-surface': 'rgba(248, 246, 244, 0.12)',
+            '--site-nav-active-surface': 'rgba(248, 246, 244, 0.2)',
+            '--site-nav-pending-surface': 'rgba(248, 246, 244, 0.26)',
+        } as React.CSSProperties)
+        : undefined;
+
     return (
-        <>
-            <motion.nav
-                initial={{ y: 0 }}
-                animate={{ y: hidden ? "-100%" : "0%" }}
-                transition={{ duration: shouldReduceMotion ? 0 : 0.35, ease: [0.25, 0.1, 0.25, 1] }}
-                className="site-navbar fixed top-0 left-0 right-0 z-50 bg-transparent"
-            >
-                <div className="w-full px-8 sm:px-10 lg:px-16 xl:px-24">
-                    <div className="flex items-center justify-between h-20">
-                        <div className="flex-shrink-0">
-                            <Link
-                                href="/"
-                                onClick={handleLogoClick}
-                                className="text-2xl font-bold text-[var(--site-nav-ink)] transition-colors duration-200 hover:text-[var(--site-nav-muted)] cursor-pointer"
-                            >
-                                大盈若冲
-                            </Link>
-                        </div>
+        <motion.nav
+            ref={navRef}
+            aria-label="主导航"
+            initial={{ y: 0 }}
+            animate={{ y: hidden ? "-100%" : "0%" }}
+            transition={{ duration: shouldReduceMotion ? 0 : 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+            style={navThemeStyle}
+            className={`site-navbar fixed top-0 left-0 right-0 z-50 transition-colors duration-200 ${navSurfaceClass}`}
+        >
+            <div className="w-full px-6 sm:px-10 lg:px-16 xl:px-24">
+                <div className="flex h-20 items-center justify-between">
+                    <div className="flex-shrink-0">
+                        <Link
+                            href="/"
+                            onClick={handleLogoClick}
+                            className="inline-flex min-h-11 items-center rounded-md px-1 text-2xl font-bold text-[var(--site-nav-ink)] transition-colors duration-200 hover:text-[var(--site-nav-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--site-nav-focus)] cursor-pointer"
+                        >
+                            大盈若冲
+                        </Link>
+                    </div>
 
-                        <div className="hidden md:block">
-                            <div className="ml-10 flex items-baseline space-x-1">
-                                {NAVBAR_LINKS.map((linkItem) => {
-                                    const isActive = activeHref === linkItem.href;
-                                    const isPending = pendingHref === linkItem.href;
+                    <div className="hidden md:block">
+                        <div className="ml-10 flex items-baseline space-x-1">
+                            {NAVBAR_LINKS.map((linkItem) => {
+                                const isActive = activeHref === linkItem.href;
+                                const isPending = pendingHref === linkItem.href;
 
-                                    return (
-                                        <Link
-                                            key={linkItem.label}
-                                            href={linkItem.href}
-                                            onClick={(e) => handleNavLinkClick(e, linkItem.href, linkItem.type)}
-                                            className="site-nav-link px-3 py-2 rounded-md text-lg font-medium cursor-pointer"
-                                            data-active={isActive}
-                                            data-pending={isPending}
-                                            aria-current={isActive ? 'page' : undefined}
-                                        >
-                                            <span>{linkItem.label}</span>
-                                            <NavPendingIndicator active={isPending} />
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        <div className="md:hidden flex items-center">
-                            <button
-                                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                                type="button"
-                                className="site-nav-link p-2 rounded-md inline-flex items-center justify-center"
-                                aria-controls="mobile-menu"
-                                aria-expanded={isMobileMenuOpen}
-                            >
-                                <span className="sr-only">Open main menu</span>
-                                {isMobileMenuOpen ? (
-                                    <X className="block h-6 w-6" aria-hidden="true" />
-                                ) : (
-                                    <Menu className="block h-6 w-6" aria-hidden="true" />
-                                )}
-                            </button>
+                                return (
+                                    <Link
+                                        key={linkItem.label}
+                                        href={linkItem.href}
+                                        onClick={(e) => handleNavLinkClick(e, linkItem.href, linkItem.type)}
+                                        className="site-nav-link cursor-pointer rounded-md px-3 py-2 text-lg font-medium"
+                                        data-active={isActive}
+                                        data-pending={isPending}
+                                        aria-current={isActive ? 'page' : undefined}
+                                    >
+                                        <span>{linkItem.label}</span>
+                                        <NavPendingIndicator active={isPending} />
+                                    </Link>
+                                );
+                            })}
                         </div>
                     </div>
-                </div>
 
-                <AnimatePresence initial={false}>
-                    {isMobileMenuOpen && (
-                        <motion.div
-                            initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -10 }}
-                            transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-                            className="md:hidden bg-[var(--channel-bg)]/95 backdrop-blur-md border-b border-[var(--site-nav-border)]"
-                            id="mobile-menu"
+                    <div className="flex items-center md:hidden">
+                        <button
+                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                            type="button"
+                            className="site-nav-link inline-flex h-11 w-11 items-center justify-center rounded-md"
+                            aria-controls="mobile-menu"
+                            aria-expanded={isMobileMenuOpen}
                         >
-                            <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-                                {NAVBAR_LINKS.map((linkItem) => {
-                                    const isActive = activeHref === linkItem.href;
-                                    const isPending = pendingHref === linkItem.href;
+                            <span className="sr-only">
+                                {isMobileMenuOpen ? '关闭主导航菜单' : '打开主导航菜单'}
+                            </span>
+                            {isMobileMenuOpen ? (
+                                <X className="block h-6 w-6" aria-hidden="true" />
+                            ) : (
+                                <Menu className="block h-6 w-6" aria-hidden="true" />
+                            )}
+                        </button>
+                    </div>
+                </div>
+            </div>
 
-                                    return (
-                                        <Link
-                                            key={linkItem.label}
-                                            href={linkItem.href}
-                                            onClick={(e) => handleNavLinkClick(e, linkItem.href, linkItem.type)}
-                                            className="site-nav-link w-full px-3 py-2 rounded-md text-base font-medium"
-                                            data-active={isActive}
-                                            data-pending={isPending}
-                                            aria-current={isActive ? 'page' : undefined}
-                                        >
-                                            <span>{linkItem.label}</span>
-                                            <NavPendingIndicator active={isPending} />
-                                        </Link>
-                                    );
-                                })}
-                            </div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </motion.nav>
-        </>
+            <AnimatePresence initial={false}>
+                {isMobileMenuOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: shouldReduceMotion ? 0 : -10 }}
+                        transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+                        className={`md:hidden backdrop-blur-md border-b ${
+                            isDarkImmersive
+                                ? 'bg-site-zinc-900/95 border-site-stone-50/15'
+                                : 'bg-[var(--site-page-bg)]/95 border-[var(--site-nav-border)]'
+                        }`}
+                        id="mobile-menu"
+                    >
+                        <div className="space-y-1 px-4 pt-2 pb-4 sm:px-6">
+                            {NAVBAR_LINKS.map((linkItem) => {
+                                const isActive = activeHref === linkItem.href;
+                                const isPending = pendingHref === linkItem.href;
+
+                                return (
+                                    <Link
+                                        key={linkItem.label}
+                                        href={linkItem.href}
+                                        onClick={(e) => handleNavLinkClick(e, linkItem.href, linkItem.type)}
+                                        className="site-nav-link min-h-11 w-full rounded-md px-3 py-2 text-base font-medium"
+                                        data-active={isActive}
+                                        data-pending={isPending}
+                                        aria-current={isActive ? 'page' : undefined}
+                                    >
+                                        <span>{linkItem.label}</span>
+                                        <NavPendingIndicator active={isPending} />
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </motion.nav>
     );
 };
 

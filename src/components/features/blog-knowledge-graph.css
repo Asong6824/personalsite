@@ -1,0 +1,824 @@
+/* Obsidian-style Knowledge Graph ported from umeda/packages/kos-workbench */
+.kos-graph-shell {
+  --w-bg: var(--channel-bg, #f0eee7);
+  --w-surface: var(--color-site-stone-50, #f8f6f4);
+  --w-hover: var(--color-site-stone-200, #e2dbce);
+  --w-text: var(--channel-ink, #141413);
+  --w-text-2: var(--color-site-stone-700, #423c31);
+  --w-muted: var(--channel-muted, #5e574a);
+  --w-line: color-mix(in srgb, var(--w-text) 14%, transparent);
+  --w-line-strong: color-mix(in srgb, var(--w-text) 18%, var(--w-bg));
+  --w-dot: color-mix(in srgb, var(--w-text) 15%, var(--w-bg));
+  --w-strong: var(--channel-ink, #141413);
+  --w-on-strong: var(--channel-bg, #f0eee7);
+  --w-clay: #b4502c;
+  --w-clay-soft: color-mix(in srgb, var(--w-clay) 11%, var(--w-surface));
+  --w-accent: var(--w-clay);
+  --w-nothing-red: var(--w-clay);
+  --w-cat-blue: #4a6586;
+  --w-cat-brown: #8c523c;
+  --w-cat-moss: #5c6947;
+  --w-cat-teal: #33514d;
+  --w-cat-lotus: #7f536c;
+  --w-cat-amber: #7e5b34;
+  --w-subpanel: color-mix(in srgb, var(--w-bg) 72%, var(--w-surface));
+  --w-shadow: 0 1px 2px rgb(60 50 30 / 0.05), 0 8px 24px rgb(60 50 30 / 0.07);
+  --font-text: var(--font-sans, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif);
+  --font-mono-graph: var(--font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace);
+
+  display: flex;
+  flex-direction: column;
+  height: 680px;
+  min-height: 0;
+  border: 1px solid color-mix(in srgb, var(--channel-ink, #141413) 20%, transparent);
+  background: var(--w-bg);
+  overflow: hidden;
+}
+
+.dark .kos-graph-shell {
+  --w-bg: var(--color-site-slate-950, #07090d);
+  --w-surface: var(--color-site-slate-900, #13181d);
+  --w-hover: var(--color-site-slate-800, #222830);
+  --w-text: var(--color-site-stone-100, #f1eee9);
+  --w-text-2: var(--color-site-slate-300, #c1ccd9);
+  --w-muted: var(--color-site-slate-400, #9ba6b3);
+  --w-line: var(--color-site-slate-700, #363e48);
+  --w-line-strong: color-mix(in srgb, var(--w-text) 20%, var(--w-bg));
+  --w-clay: #e0805c;
+  --w-cat-blue: #8fafd4;
+  --w-cat-brown: #d49b85;
+  --w-cat-moss: #a7b98a;
+  --w-cat-teal: #7bb5ae;
+  --w-cat-lotus: #c995b3;
+  --w-cat-amber: #d4af7a;
+  --w-subpanel: color-mix(in srgb, var(--w-bg) 52%, var(--w-surface));
+  --w-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 10px 28px rgb(0 0 0 / 0.34);
+}
+
+.kos-graph-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--w-line);
+  background: var(--w-bg);
+}
+
+.kos-graph-bar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.kos-graph-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.kos-graph-scope {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--w-subpanel);
+  border: 1px solid var(--w-line);
+}
+
+.kos-graph-scope button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-text-2);
+  font: 500 12px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.kos-graph-scope button[aria-selected="true"] {
+  background: var(--w-surface);
+  color: var(--w-text);
+}
+
+.kos-graph-stats {
+  font: 500 12px/1.3 var(--font-mono-graph);
+  color: var(--w-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kos-graph-settings-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-surface);
+  color: var(--w-text-2);
+  font: 500 12px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.kos-graph-settings-btn.active {
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+  background: var(--w-clay-soft);
+}
+
+.kos-graph-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.kos-graph-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: var(--w-bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--w-dot) 45%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.kos-graph-canvas.is-pointer {
+  cursor: pointer;
+}
+
+.kos-graph-canvas:active {
+  cursor: grabbing;
+}
+
+.kos-graph-canvas-el {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.kos-graph-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--w-muted);
+  font-size: 14px;
+}
+
+/* Floating read-only node preview card */
+.kos-graph-preview {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  width: 288px;
+  max-height: calc(100% - 92px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--w-line);
+  background: color-mix(in srgb, var(--w-surface) 96%, transparent);
+  box-shadow: var(--w-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 8;
+}
+
+.kos-graph-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kos-graph-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 11px/1.2 var(--font-text);
+  color: var(--w-text-2);
+}
+
+.kos-graph-kind-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.kos-graph-link-counts {
+  font: 500 11px/1.2 var(--font-mono-graph);
+  color: var(--w-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kos-graph-preview h3 {
+  margin: 0;
+  font: 600 15px/1.35 var(--font-text);
+  color: var(--w-text);
+}
+
+.kos-graph-preview p {
+  margin: 0;
+  font: 400 12px/1.55 var(--font-text);
+  color: var(--w-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kos-graph-preview-relations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--w-line);
+}
+
+.kos-graph-preview-rel-title {
+  font: 500 10.5px/1.2 var(--font-mono-graph);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--w-muted);
+}
+
+.kos-graph-preview-rel-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.kos-graph-preview-rel-btn:hover {
+  border-color: var(--w-accent);
+  background: var(--w-surface);
+}
+
+.kos-graph-preview-rel-btn strong {
+  font: 500 12px/1.35 var(--font-text);
+  color: var(--w-text);
+}
+
+.kos-graph-preview-rel-btn small {
+  font: 400 11px/1.45 var(--font-text);
+  color: var(--w-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.kos-graph-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.kos-graph-open-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  color: var(--w-accent);
+  font: 500 12px/1 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kos-graph-open-btn:hover {
+  background: var(--w-surface);
+  border-color: var(--w-accent);
+}
+
+.kos-graph-local-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--w-line);
+  background: transparent;
+  color: var(--w-text-2);
+  font: 500 12px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.kos-graph-local-btn:hover {
+  background: var(--w-subpanel);
+  color: var(--w-text);
+}
+
+.graph-dir-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.graph-dir-row button {
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  color: var(--w-text-2);
+  font: 500 11.5px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.graph-dir-row button[aria-pressed="true"] {
+  background: var(--w-surface);
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+/* Bottom-left zoom + legend controls */
+.kos-graph-controls {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  z-index: 8;
+}
+
+.kos-graph-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--w-line);
+  background: color-mix(in srgb, var(--w-surface) 95%, transparent);
+}
+
+.kos-graph-zoom button {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-text);
+  font: 500 12px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.kos-graph-zoom button:hover {
+  background: var(--w-subpanel);
+}
+
+.kos-graph-zoom span {
+  padding: 0 6px;
+  font: 500 11px/1 var(--font-mono-graph);
+  color: var(--w-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kos-graph-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--w-line);
+  background: color-mix(in srgb, var(--w-surface) 95%, transparent);
+  font: 400 11px/1 var(--font-text);
+  color: var(--w-text-2);
+}
+
+.kos-graph-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kos-graph-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Floating right-hand Settings Drawer */
+.kos-graph-drawer {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: 276px;
+  z-index: 10;
+  border-radius: 14px;
+  border: 1px solid var(--w-line);
+  background: color-mix(in srgb, var(--w-surface) 97%, transparent);
+  box-shadow: var(--w-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.kos-graph-drawer > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--w-line);
+}
+
+.kos-graph-drawer > header h2 {
+  margin: 0;
+  font: 600 13px/1.3 var(--font-text);
+  color: var(--w-text);
+}
+
+.kos-graph-drawer-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.kos-graph-drawer-actions button {
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-muted);
+  cursor: pointer;
+}
+
+.kos-graph-drawer-actions button:hover {
+  background: var(--w-subpanel);
+  color: var(--w-text);
+}
+
+.kos-graph-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.graph-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--w-line);
+}
+
+.graph-drawer-section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.graph-section-title {
+  font: 600 12px/1.3 var(--font-text);
+  color: var(--w-text-2);
+}
+
+.graph-search-input {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  color: var(--w-text);
+  font-size: 12px;
+}
+
+.graph-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 400 12.5px/1.4 var(--font-text);
+  color: var(--w-text);
+  cursor: pointer;
+}
+
+.graph-toggle-row input {
+  accent-color: var(--w-accent);
+  width: 15px;
+  height: 15px;
+}
+
+.graph-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graph-group-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+}
+
+.graph-group-row code {
+  flex: 1;
+  font: 400 11.5px/1.3 var(--font-mono-graph);
+  color: var(--w-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graph-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.graph-group-remove {
+  width: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--w-muted);
+  cursor: pointer;
+}
+
+.graph-group-add {
+  display: flex;
+  gap: 6px;
+}
+
+.graph-group-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--w-line-strong);
+  background: transparent;
+  font: 400 11.5px/1 var(--font-mono-graph);
+  color: var(--w-text);
+}
+
+.graph-group-add button {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  color: var(--w-text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.graph-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 400 12px/1.3 var(--font-text);
+  color: var(--w-text-2);
+}
+
+.graph-slider-row span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.graph-slider-row em {
+  font-style: normal;
+  font-family: var(--font-mono-graph);
+  color: var(--w-text);
+}
+
+.graph-slider-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--w-accent);
+}
+
+.graph-growth-btn {
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-subpanel);
+  color: var(--w-text);
+  font: 500 12px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.graph-growth-btn:hover {
+  background: var(--w-hover);
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+.graph-forces-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--w-text-2);
+  font: 500 12px/1.3 var(--font-text);
+  cursor: pointer;
+}
+
+.graph-forces-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+/* Mobile compact bottom half-sheet */
+.kos-graph-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.kos-graph-mobile-sheet {
+  display: none;
+}
+
+.kos-sheet-grabber-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 24px;
+  padding: 6px 0 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.kos-sheet-grabber {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--w-line-strong);
+  display: block;
+}
+
+@media (max-width: 679px) {
+  .kos-graph-shell {
+    height: 600px;
+  }
+
+  .kos-graph-bar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .kos-graph-scope button,
+  .kos-graph-bar-actions button {
+    min-height: 32px;
+    min-width: 0;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .kos-graph-stats {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .kos-graph-drawer,
+  .kos-graph-preview,
+  .kos-graph-legend {
+    display: none;
+  }
+
+  .kos-graph-controls {
+    bottom: auto;
+    top: 10px;
+    left: 10px;
+  }
+
+  .kos-graph-mobile-sheet {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: 48%;
+    border-radius: 18px 18px 0 0;
+    border-top: 1px solid var(--w-line);
+    background: var(--w-surface);
+    box-shadow: var(--w-shadow);
+    z-index: 15;
+    overflow: hidden;
+  }
+
+  .kos-graph-mobile-sheet.is-collapsed {
+    max-height: none;
+  }
+
+  .kos-sheet-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 0 12px 10px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--w-subpanel);
+  }
+
+  .kos-sheet-tabs button {
+    min-height: 32px;
+    min-width: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--w-text-2);
+    font: 500 12px/1 var(--font-text);
+    cursor: pointer;
+  }
+
+  .kos-sheet-tabs button[aria-selected="true"] {
+    background: var(--w-surface);
+    color: var(--w-text);
+  }
+
+  .kos-sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .kos-sheet-body h3 {
+    margin: 0;
+    font: 600 15px/1.35 var(--font-text);
+    color: var(--w-text);
+  }
+
+  .kos-sheet-body p {
+    margin: 0;
+    font: 400 12.5px/1.5 var(--font-text);
+    color: var(--w-text-2);
+  }
+
+  .kos-sheet-neighbors {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 0;
+  }
+
+  .kos-sheet-neighbors button {
+    flex-shrink: 0;
+    min-height: 30px;
+    min-width: 0;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--w-line);
+    background: var(--w-subpanel);
+    color: var(--w-cat-blue);
+    font: 500 12px/1 var(--font-text);
+    cursor: pointer;
+  }
+
+  .kos-sheet-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    margin-top: 4px;
+    border-radius: 10px;
+    border: 0;
+    background: var(--w-strong);
+    color: var(--w-on-strong);
+    font: 600 13.5px/1 var(--font-text);
+    text-decoration: none;
+  }
+}

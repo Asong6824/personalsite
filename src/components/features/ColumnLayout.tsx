@@ -1,270 +1,235 @@
-// src/components/features/ColumnLayout.jsx
 "use client";
 
 import React from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { format, parseISO } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { GlassCard } from '@/components/creative/GlassCard';
+import { ArrowLeft, ArrowUpRight, CalendarDays, UserRound } from 'lucide-react';
+import type { ChannelConfig, ColumnConfig, Post } from '@/types';
 
-export default function ColumnLayout({ channelKey, channelConfig, columnKey, columnConfig, posts }) {
-    // 检查频道类型
+interface ColumnLayoutProps {
+    channelKey: string;
+    channelConfig: Partial<ChannelConfig> & { name?: string };
+    columnKey?: string;
+    columnConfig: Partial<ColumnConfig> & { name?: string; description?: string };
+    posts: Post[];
+}
+
+function getChannelAccent(channelKey: string) {
+    switch (channelKey) {
+        case 'life':
+            return {
+                accentText: 'text-site-blue-700',
+                badgeBg: 'bg-site-blue-100 text-site-blue-900 border-site-blue-300',
+                hoverBorder: 'hover:border-site-blue-500/60',
+            };
+        case 'finance':
+            return {
+                accentText: 'text-site-lime-700',
+                badgeBg: 'bg-site-lime-100 text-site-lime-900 border-site-lime-300',
+                hoverBorder: 'hover:border-site-lime-600/60',
+            };
+        case 'creative':
+            return {
+                accentText: 'text-site-violet-700',
+                badgeBg: 'bg-site-violet-100 text-site-violet-900 border-site-violet-300',
+                hoverBorder: 'hover:border-site-violet-500/60',
+            };
+        case 'tech':
+        default:
+            return {
+                accentText: 'text-site-ink',
+                badgeBg: 'bg-site-stone-200 text-site-ink border-site-stone-400',
+                hoverBorder: 'hover:border-site-ink/45',
+            };
+    }
+}
+
+export default function ColumnLayout({
+    channelKey,
+    channelConfig,
+    columnConfig,
+    posts,
+}: ColumnLayoutProps) {
     const isTechChannel = channelKey === 'tech';
     const isLifeChannel = channelKey === 'life';
-    const isFinanceChannel = channelKey === 'finance';
-    const isCreativeChannel = channelKey === 'creative';
-
-    // 根据频道定义主题色
-    const getChannelTheme = () => {
-        switch (channelKey) {
-            case 'life':
-                return {
-                    primary: 'var(--color-site-blue-700)',
-                    primaryHover: 'var(--color-site-blue-800)',
-                    cardRadius: 'rounded-none', // 直角
-                };
-            case 'tech':
-                return {
-                    primary: 'var(--color-site-ink)',
-                    primaryHover: 'var(--color-site-stone-600)',
-                    cardRadius: 'rounded-2xl',
-                };
-            case 'finance':
-                return {
-                    primary: 'var(--color-site-lime-700)',
-                    primaryHover: 'var(--color-site-lime-800)',
-                    cardRadius: 'rounded-2xl',
-                };
-            case 'creative':
-                return {
-                    primary: 'var(--color-site-violet-700)',
-                    primaryHover: 'var(--color-site-violet-800)',
-                    cardRadius: 'rounded-3xl',
-                };
-            default:
-                return {
-                    primary: 'var(--color-site-orange-700)',
-                    primaryHover: 'var(--color-site-orange-800)',
-                    cardRadius: 'rounded-2xl',
-                };
-        }
-    };
-
-    const theme = getChannelTheme();
-
-
+    const accent = getChannelAccent(channelKey);
 
     return (
         <div
-            className="min-h-screen"
-            style={{ backgroundColor: 'var(--site-page-bg)' }}
+            className="min-h-screen bg-[var(--site-page-bg)] text-site-ink"
             {...(isTechChannel && { 'data-tech-page': true })}
             {...(isLifeChannel && { 'data-life-page': true })}
         >
-            <div className="container mx-auto px-4 pt-24 pb-8 md:pt-28 md:pb-12">
-                {/* 专栏标题 */}
-                <motion.div
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.6 }}
-                    className="text-center mb-12"
+            <div className="mx-auto w-full max-w-[1160px] px-6 pb-24 pt-28 sm:px-10 lg:px-12 lg:pt-36">
+                <nav
+                    aria-label="面包屑导航"
+                    className="mb-10 flex flex-wrap items-center gap-2 font-mono text-xs text-site-stone-600"
                 >
-                    <div className="flex items-center justify-center gap-3 mb-4">
-                        <h1 className="text-4xl md:text-5xl font-bold" style={{ color: theme.primary }}>
-                            {columnConfig.name}
-                        </h1>
-                    </div>
-                    <p className="text-lg max-w-2xl mx-auto" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>
-                        {columnConfig.description}
-                    </p>
+                    <Link
+                        href="/"
+                        className="transition-colors hover:text-site-ink focus-visible:outline-none focus-visible:underline"
+                    >
+                        首页
+                    </Link>
+                    <span aria-hidden="true">/</span>
+                    <Link
+                        href="/blog"
+                        className="transition-colors hover:text-site-ink focus-visible:outline-none focus-visible:underline"
+                    >
+                        博客
+                    </Link>
+                    <span aria-hidden="true">/</span>
+                    <Link
+                        href={`/blog/${channelKey}`}
+                        className="transition-colors hover:text-site-ink focus-visible:outline-none focus-visible:underline"
+                    >
+                        {channelConfig.name}
+                    </Link>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page" className={`font-medium ${accent.accentText}`}>
+                        {columnConfig.name}
+                    </span>
+                </nav>
 
-                    {/* 面包屑导航 */}
-                    <nav className="mt-6 text-sm text-site-neutral-500 dark:text-site-slate-400" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>
-                        <Link href="/" className="transition-colors hover:text-primary" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>首页</Link>
-                        <span className="mx-2">{'>'}</span>
-                        <Link href="/blog" className="transition-colors hover:text-primary" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>博客</Link>
-                        <span className="mx-2">{'>'}</span>
-                        <Link href={`/blog/${channelKey}`} className="transition-colors hover:text-primary" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>{channelConfig.name}</Link>
-                        <span className="mx-2">{'>'}</span>
-                        <span style={{ color: theme.primary }}>{columnConfig.name}</span>
-                    </nav>
-
-                    {/* 文章统计 */}
-                    <div className="mt-4 text-sm text-site-neutral-500 dark:text-site-slate-400" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>
-                        共 {posts.length} 篇文章
-                    </div>
-
-
-                </motion.div>
-
-                {/* 文章列表 */}
-                {posts.length > 0 ? (
-                    <div className="max-w-4xl mx-auto">
-                        <div className="grid gap-6">
-                            {posts.map((post, index) => (
-                                <motion.article
-                                    key={post.slug}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: index * 0.1, duration: 0.6 }}
-                                    className="group"
-                                >
-                                    <Link href={`/blog/${post.slug}`}>
-                                        {isCreativeChannel ? (
-                                            <GlassCard hover className="p-6 md:p-8">
-                                                <div className="flex items-start justify-between gap-4">
-                                                    <div className="flex-1 min-w-0">
-                                                        <h2 className="text-xl md:text-2xl font-bold text-site-stone-50 transition-colors mb-3 line-clamp-2 group-hover:text-site-violet-300">
-                                                            {post.title}
-                                                        </h2>
-
-                                                        {post.excerpt && (
-                                                            <p className="text-site-stone-50/50 mb-4 line-clamp-3">
-                                                                {post.excerpt}
-                                                            </p>
-                                                        )}
-
-                                                        <div className="flex items-center gap-4 text-sm text-site-stone-50/40">
-                                                            <span className="flex items-center gap-1">
-                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                                                </svg>
-                                                                {post.date ? format(parseISO(post.date), 'yyyy年MM月dd日', { locale: zhCN }) : '未知日期'}
-                                                            </span>
-
-                                                            {post.author && (
-                                                                <span className="flex items-center gap-1">
-                                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                                                    </svg>
-                                                                    {post.author}
-                                                                </span>
-                                                            )}
-                                                        </div>
-
-                                                        {post.tags && post.tags.length > 0 && (
-                                                            <div className="flex flex-wrap gap-2 mt-4">
-                                                                {post.tags.slice(0, 4).map(tag => (
-                                                                    <span key={tag} className="px-2.5 py-1 bg-site-stone-50/5 text-site-stone-50/40 border border-site-stone-50/10 rounded-full text-xs">
-                                                                        #{tag}
-                                                                    </span>
-                                                                ))}
-                                                                {post.tags.length > 4 && (
-                                                                    <span className="px-2.5 py-1 bg-site-stone-50/5 text-site-stone-50/30 border border-site-stone-50/10 rounded-full text-xs">
-                                                                        +{post.tags.length - 4}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex flex-col items-end gap-2">
-                                                        {post.pinned && (
-                                                            <span className="inline-flex items-center px-2 py-1 bg-site-violet-600/10 text-site-violet-300 text-xs font-medium rounded-full border border-site-violet-600/20">
-                                                                置顶
-                                                            </span>
-                                                        )}
-                                                        <svg className="w-6 h-6 text-site-stone-50/20 group-hover:text-site-violet-300/60 group-hover:translate-x-1 transition-all duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                                        </svg>
-                                                    </div>
-                                                </div>
-                                            </GlassCard>
-                                        ) : (
-                                            <div
-                                                className={`${theme.cardRadius} p-6 md:p-8 backdrop-blur-sm border transition-all duration-300 hover:shadow-lg`}
-                                                style={isTechChannel || isLifeChannel ? { backgroundColor: 'var(--channel-card)', borderColor: 'var(--channel-border)' } : {}}
-                                            >
-                                                <div className="flex items-start justify-between gap-4">
-                                                    <div className="flex-1 min-w-0">
-                                                        <h2 className="text-xl md:text-2xl font-bold text-site-neutral-900 dark:text-site-stone-50 transition-colors mb-3 line-clamp-2 group-hover:text-primary" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-ink)' } : {}}>
-                                                            {post.title}
-                                                        </h2>
-
-                                                        {post.excerpt && (
-                                                            <p className="text-site-neutral-600 dark:text-site-slate-400 mb-4 line-clamp-3" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>
-                                                                {post.excerpt}
-                                                            </p>
-                                                        )}
-
-                                                        <div className="flex items-center gap-4 text-sm text-site-neutral-500 dark:text-site-slate-400" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}}>
-                                                            <span className="flex items-center gap-1">
-                                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                                                </svg>
-                                                                {post.date ? format(parseISO(post.date), 'yyyy年MM月dd日', { locale: zhCN }) : '未知日期'}
-                                                            </span>
-
-                                                            {post.author && (
-                                                                <span className="flex items-center gap-1">
-                                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                                                    </svg>
-                                                                    {post.author}
-                                                                </span>
-                                                            )}
-                                                        </div>
-
-                                                        {post.tags && post.tags.length > 0 && (
-                                                            <div className="flex flex-wrap gap-2 mt-4">
-                                                                {post.tags.slice(0, 4).map(tag => (
-                                                                    <span key={tag} className="px-2 py-1 bg-site-stone-100 dark:bg-site-slate-700 text-site-neutral-600 dark:text-site-slate-300 rounded text-xs" style={isTechChannel || isLifeChannel ? { backgroundColor: 'var(--channel-bg)', color: 'var(--channel-ink)', border: '1px solid var(--channel-border)' } : {}}>
-                                                                        #{tag}
-                                                                    </span>
-                                                                ))}
-                                                                {post.tags.length > 4 && (
-                                                                    <span className="px-2 py-1 bg-site-stone-100 dark:bg-site-slate-700 text-site-neutral-500 dark:text-site-slate-400 rounded text-xs" style={isTechChannel || isLifeChannel ? { backgroundColor: 'var(--channel-bg)', color: 'var(--channel-muted)', border: '1px solid var(--channel-border)' } : {}}>
-                                                                        +{post.tags.length - 4}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex flex-col items-end gap-2">
-                                                        {post.pinned && (
-                                                            <span className="inline-flex items-center px-2 py-1 bg-site-red-100 dark:bg-site-red-900/30 text-site-red-700 dark:text-site-red-400 text-xs font-medium rounded">
-                                                                📌 置顶
-                                                            </span>
-                                                        )}
-                                                        <svg className="w-6 h-6 text-site-neutral-400 group-hover:text-primary group-hover:translate-x-1 transition-all duration-300" style={isTechChannel || isLifeChannel ? { color: 'var(--channel-muted)' } : {}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                                        </svg>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </Link>
-                                </motion.article>
-                            ))}
+                <header className="border-b border-site-ink/20 pb-10">
+                    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                        <div className="max-w-3xl">
+                            <h1 className="font-serif text-4xl font-semibold tracking-[-0.03em] text-site-ink sm:text-5xl">
+                                {columnConfig.name}
+                            </h1>
+                            {columnConfig.description && (
+                                <p className="mt-4 max-w-2xl text-base leading-7 text-site-stone-600 sm:text-lg">
+                                    {columnConfig.description}
+                                </p>
+                            )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4 font-mono text-xs text-site-stone-600">
+                            <span>{channelConfig.name}频道</span>
+                            <span aria-hidden="true">·</span>
+                            <span>共 {posts.length} 篇文章</span>
                         </div>
                     </div>
+                </header>
+
+                {posts.length > 0 ? (
+                    <section aria-label={`${columnConfig.name}文章列表`} className="mt-10">
+                        <div className="divide-y divide-site-ink/15 border-b border-site-ink/15">
+                            {posts.map((post, index) => (
+                                <article key={post.slug} className="group">
+                                    <Link
+                                        href={`/blog/${post.slug}`}
+                                        className={`block border border-transparent px-4 py-7 transition-colors duration-200 hover:bg-site-stone-200/65 focus-visible:bg-site-stone-200/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600/50 sm:px-6 sm:py-8 ${accent.hoverBorder}`}
+                                    >
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                                            <div className="min-w-0 flex-1">
+                                                <div className="mb-3 flex flex-wrap items-center gap-3 font-mono text-xs text-site-stone-600">
+                                                    <span>{String(index + 1).padStart(2, '0')}</span>
+                                                    <span className="inline-flex items-center gap-1.5">
+                                                        <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        <time dateTime={post.date}>
+                                                            {post.date
+                                                                ? format(parseISO(post.date), 'yyyy年MM月dd日', { locale: zhCN })
+                                                                : '未知日期'}
+                                                        </time>
+                                                    </span>
+                                                    {post.author && (
+                                                        <span className="inline-flex items-center gap-1.5">
+                                                            <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            {post.author}
+                                                        </span>
+                                                    )}
+                                                    {post.pinned && (
+                                                        <span className={`inline-flex items-center border px-2 py-0.5 text-[11px] font-medium ${accent.badgeBg}`}>
+                                                            置顶
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <h2 className="font-serif text-2xl font-semibold leading-snug tracking-[-0.02em] text-site-ink transition-colors group-hover:text-site-stone-800 sm:text-[1.75rem]">
+                                                    {post.title}
+                                                </h2>
+
+                                                {post.excerpt && (
+                                                    <p className="mt-3 line-clamp-3 max-w-2xl text-sm leading-7 text-site-stone-600 sm:text-base">
+                                                        {post.excerpt}
+                                                    </p>
+                                                )}
+
+                                                {post.tags && post.tags.length > 0 && (
+                                                    <div className="mt-4 flex flex-wrap gap-2">
+                                                        {post.tags.slice(0, 5).map((tag) => (
+                                                            <span
+                                                                key={tag}
+                                                                className="border border-site-stone-300 bg-site-canvas px-2.5 py-0.5 font-mono text-xs text-site-stone-700"
+                                                            >
+                                                                #{tag}
+                                                            </span>
+                                                        ))}
+                                                        {post.tags.length > 5 && (
+                                                            <span className="border border-site-stone-300 bg-site-canvas px-2.5 py-0.5 font-mono text-xs text-site-stone-600">
+                                                                +{post.tags.length - 5}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="flex shrink-0 items-center self-start pt-1 sm:self-center">
+                                                <span
+                                                    className={`inline-flex h-10 w-10 items-center justify-center border border-site-ink/15 text-site-stone-700 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:border-site-ink/40 group-hover:text-site-ink`}
+                                                    aria-hidden="true"
+                                                >
+                                                    <ArrowUpRight className="h-4 w-4" />
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </Link>
+                                </article>
+                            ))}
+                        </div>
+                    </section>
                 ) : (
-                    /* 空状态 */
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="text-center py-12"
-                    >
-                        <div className="text-6xl mb-4">📝</div>
-                        <h3 className="text-xl font-semibold text-site-neutral-900 dark:text-site-stone-50 mb-2">
+                    <div className="border-b border-site-ink/15 py-20 text-center">
+                        <h2 className="font-serif text-2xl font-semibold text-site-ink">
                             暂无文章
-                        </h3>
-                        <p className="text-site-neutral-600 dark:text-site-slate-400 mb-6">
-                            该专栏下暂时还没有文章，敬请期待！
+                        </h2>
+                        <p className="mt-3 text-base text-site-stone-600">
+                            该专栏下的内容正在整理中，可以先浏览同频道的其他文章。
                         </p>
-                        <Link
-                            href={`/blog/${channelKey}`}
-                            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-                        >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                            </svg>
-                            返回{channelConfig.name}频道
-                        </Link>
-                    </motion.div>
+                        <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+                            <Link
+                                href={`/blog/${channelKey}`}
+                                className="inline-flex min-h-11 items-center gap-2 border border-site-ink bg-site-ink px-5 py-2.5 text-sm font-medium text-site-canvas transition-opacity hover:opacity-85"
+                            >
+                                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                                返回{channelConfig.name}频道
+                            </Link>
+                            <Link
+                                href="/blog"
+                                className="inline-flex min-h-11 items-center border border-site-ink/25 px-5 py-2.5 text-sm font-medium text-site-ink transition-colors hover:bg-site-stone-200"
+                            >
+                                浏览博客目录
+                            </Link>
+                        </div>
+                    </div>
                 )}
+
+                <div className="mt-12 flex flex-wrap items-center justify-between gap-4 text-sm text-site-stone-600">
+                    <Link
+                        href={`/blog/${channelKey}`}
+                        className="inline-flex min-h-11 items-center gap-2 transition-colors hover:text-site-ink"
+                    >
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        返回{channelConfig.name}频道
+                    </Link>
+                    <Link
+                        href="/blog/columns"
+                        className="inline-flex min-h-11 items-center transition-colors hover:text-site-ink"
+                    >
+                        查看全站专栏 →
+                    </Link>
+                </div>
             </div>
         </div>
     );

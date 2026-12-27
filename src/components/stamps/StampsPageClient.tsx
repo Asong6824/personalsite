@@ -765,11 +765,13 @@ function StampImage({
   onImageFailed: () => void;
   expanded?: boolean;
 }) {
+  const hasImage = Boolean(stamp.images.stamp);
   return (
     <div className="relative h-full w-full">
-      {imageFailed ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl border border-dashed border-site-neutral-300/80 bg-site-neutral-100/45 text-center text-site-neutral-500 dark:border-site-neutral-700/80 dark:bg-site-neutral-900/45 dark:text-site-neutral-400">
-          <span className="text-[10px] text-site-neutral-400 dark:text-site-neutral-500">画像未配置</span>
+      {!hasImage || imageFailed ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl border border-dashed border-site-stone-300 bg-site-stone-100/70 px-3 text-center text-site-stone-600">
+          <span className="font-serif text-sm font-medium text-site-ink">{stamp.station.name}</span>
+          <span className="mt-1 font-mono text-[11px] text-site-stone-600">印章图片待补录</span>
         </div>
       ) : (
         <Image
@@ -779,7 +781,7 @@ function StampImage({
           sizes={expanded ? "840px" : "560px"}
           draggable={false}
           onError={onImageFailed}
-          className="object-contain group-hover:scale-[1.03] transition-transform duration-500 select-none"
+          className="select-none object-contain transition-transform duration-500 group-hover:scale-[1.03]"
         />
       )}
     </div>
@@ -788,12 +790,12 @@ function StampImage({
 
 function StampCard({
   stamp,
-  index,
   layoutRect,
   stamps,
   isActive,
   hasActive,
   isFilteredOut,
+  reduceMotion,
   onOpen,
   onClose,
 }: {
@@ -804,103 +806,108 @@ function StampCard({
   isActive: boolean;
   hasActive: boolean;
   isFilteredOut: boolean;
+  reduceMotion: boolean;
   onOpen: () => void;
   onClose: () => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const story = stamp.story ?? "这枚印章还没有写下故事。等下一次整理旅途照片时，再把当时的天气、路线和心情补上。";
 
+  const x = CANVAS_SIZE / 2 + layoutRect.x - layoutRect.width / 2;
+  const y = CANVAS_SIZE / 2 + layoutRect.y - layoutRect.height / 2;
+
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.6 }}
+      initial={reduceMotion ? false : { opacity: 0, scale: 0.92 }}
       animate={{
         opacity: isActive ? 1 : hasActive ? 0.38 : isFilteredOut ? 0.18 : 1,
         scale: hasActive && !isActive ? 0.985 : 1,
+        x,
+        y,
+      }}
+      transition={{ duration: reduceMotion ? 0 : 0.36, ease: "easeOut" }}
+      className="absolute left-0 top-0"
+      style={{
         width: layoutRect.width,
         height: layoutRect.height,
-        left: `calc(50% + ${layoutRect.x}px - ${layoutRect.width / 2}px)`,
-        top: `calc(50% + ${layoutRect.y}px - ${layoutRect.height / 2}px)`,
-      }}
-      transition={{ duration: 0.42, ease: "easeOut" }}
-      className="absolute"
-      style={{
         zIndex: isActive ? 30 : hasActive ? 1 : 2,
       }}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        className="relative bg-site-neutral-50 dark:bg-site-neutral-900 rounded-2xl h-full w-full transition-all duration-300 hover:shadow-md overflow-hidden cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-site-neutral-900/30 dark:focus-visible:ring-site-neutral-50/40"
-        onClick={(event) => {
-          event.stopPropagation();
-          if (!isActive) onOpen();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!isActive) onOpen();
-          }
-        }}
-      >
-        <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex items-center justify-between text-[10px] font-mono tracking-wide text-site-neutral-500/70 dark:text-site-neutral-400/65">
-          <span>{stamp.date}</span>
-          <span className="truncate text-[11px] font-medium text-site-neutral-500/80 dark:text-site-neutral-400/75">
-            {stamp.station.name}
-          </span>
-        </div>
-        {isActive ? (
-          <div className="flex h-full flex-col px-5 pb-5 pt-10">
-            <button
-              type="button"
-              aria-label="关闭车站详情"
-              className="absolute right-3 top-9 z-20 flex h-7 w-7 items-center justify-center rounded-full text-site-neutral-500 transition-colors hover:bg-site-neutral-200/70 hover:text-site-neutral-900 dark:text-site-neutral-400 dark:hover:bg-site-neutral-800 dark:hover:text-site-neutral-50"
-              onClick={(event) => {
-                event.stopPropagation();
-                onClose();
-              }}
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <div className="mb-3 pr-9">
-              <h2 className="text-2xl font-semibold tracking-tight text-site-neutral-900 dark:text-site-neutral-50">
-                {stamp.station.name}
-              </h2>
-              <p className="mt-1 text-xs text-site-neutral-500 dark:text-site-neutral-400">
-                {stamp.station.line} · {stamp.station.prefecture} · {stamp.station.operator ?? stamp.station.city}
+      {isActive ? (
+        <article
+          aria-label={`${stamp.station.name} 车站印章详情`}
+          className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-site-stone-300 bg-site-neutral-50 px-5 pb-5 pt-10 shadow-lg"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex items-center justify-between font-mono text-[11px] tracking-wide text-site-stone-600">
+            <span>{stamp.date}</span>
+            <span className="truncate font-medium text-site-stone-700">
+              {stamp.station.name}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label="关闭车站详情"
+            className="absolute right-3 top-9 z-20 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-site-stone-700 transition-colors hover:bg-site-stone-200 hover:text-site-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600"
+            onClick={(event) => {
+              event.stopPropagation();
+              onClose();
+            }}
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <div className="mb-3 pr-12">
+            <h2 className="text-2xl font-semibold tracking-tight text-site-neutral-900">
+              {stamp.station.name}
+            </h2>
+            <p className="mt-1 text-xs text-site-stone-600">
+              {stamp.station.line} · {stamp.station.prefecture} · {stamp.station.operator ?? stamp.station.city}
+            </p>
+            {stamp.collectedAt && (
+              <p className="mt-1 text-xs text-site-stone-600">
+                {stamp.collectedAt}
               </p>
-              {stamp.collectedAt && (
-                <p className="mt-1 text-[11px] text-site-neutral-400 dark:text-site-neutral-500">
-                  {stamp.collectedAt}
-                </p>
-              )}
+            )}
+          </div>
+          <div className="grid min-h-0 flex-1 grid-cols-[0.75fr_1.25fr] gap-4">
+            <div className="min-h-0 overflow-y-auto rounded-xl bg-site-stone-100/80 p-4">
+              <p className="mb-2 font-mono text-[11px] uppercase tracking-wide text-site-stone-600">
+                站台随记
+              </p>
+              <p className="text-sm leading-relaxed text-site-neutral-800">
+                {story}
+              </p>
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-[0.75fr_1.25fr] gap-4">
-              <div className="min-h-0 rounded-xl bg-site-neutral-100/55 p-4 dark:bg-site-neutral-900/55">
-                <p className="mb-2 text-[10px] font-mono uppercase tracking-wide text-site-neutral-400 dark:text-site-neutral-500">
-                  story
-                </p>
-                <p className="text-sm leading-relaxed text-site-neutral-700 dark:text-site-neutral-300">
-                  {story}
-                </p>
-              </div>
-              <div className="min-h-0">
-                <StampRouteMap stamp={stamp} stamps={stamps} />
-              </div>
+            <div className="min-h-0">
+              <StampRouteMap stamp={stamp} stamps={stamps} />
             </div>
           </div>
-        ) : (
-          <>
-            <div className="absolute inset-0 flex items-center justify-center px-4 pb-4 pt-8">
-              <StampImage
-                stamp={stamp}
-                imageFailed={imageFailed}
-                onImageFailed={() => setImageFailed(true)}
-              />
-            </div>
-          </>
-        )}
-      </div>
+        </article>
+      ) : (
+        <button
+          type="button"
+          aria-label={`查看 ${stamp.station.name} 车站印章详情`}
+          className="group relative h-full w-full cursor-pointer overflow-hidden rounded-2xl border border-site-stone-300/70 bg-site-neutral-50 text-left transition-shadow duration-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+        >
+          <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex items-center justify-between font-mono text-[11px] tracking-wide text-site-stone-600">
+            <span>{stamp.date}</span>
+            <span className="truncate font-medium text-site-stone-700">
+              {stamp.station.name}
+            </span>
+          </div>
+          <div className="absolute inset-0 flex items-center justify-center px-4 pb-4 pt-9">
+            <StampImage
+              stamp={stamp}
+              imageFailed={imageFailed}
+              onImageFailed={() => setImageFailed(true)}
+            />
+          </div>
+        </button>
+      )}
     </motion.div>
   );
 }
@@ -980,12 +987,19 @@ export default function StampsPageClient({
   const [selectedGroupValue, setSelectedGroupValue] = useState<string | null>(null);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
+  const [isMouseDragging, setIsMouseDragging] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const previousViewportSize = useRef({ width: 0, height: 0 });
   const previousInteractive = useRef(interactive);
   const isTouching = useRef(false);
   const isPinching = useRef(false);
+  const isPointerDragging = useRef(false);
+  const pointerDraggedBeyondThreshold = useRef(false);
+  const suppressNextClick = useRef(false);
+  const pointerStartPos = useRef({ x: 0, y: 0 });
+  const pointerStartOffset = useRef({ x: 0, y: 0 });
   const touchStartPos = useRef({ x: 0, y: 0 });
   const touchStartOffset = useRef({ x: 0, y: 0 });
   const pinchStartDistance = useRef(0);
@@ -996,14 +1010,28 @@ export default function StampsPageClient({
   const rafId = useRef<number | undefined>(undefined);
   const offsetRef = useRef({ x: 0, y: 0 });
   const zoomRef = useRef(1);
+  const isMobileViewport = viewportSize.width > 0 && viewportSize.width < 768;
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduceMotion(media.matches);
+    const onChange = (event: MediaQueryListEvent) => setReduceMotion(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
   const groupOptions = useMemo(() => getGroupOptions(stamps, groupMode), [groupMode, stamps]);
   const orderedStamps = useMemo(
     () => reorderStampsByGroup(stamps, groupMode, selectedGroupValue),
     [groupMode, selectedGroupValue, stamps]
   );
-  const activeIndex = useMemo(
-    () => (activeStampId ? orderedStamps.findIndex((stamp) => stamp.id === activeStampId) : null),
+  const activeStamp = useMemo(
+    () => (activeStampId ? orderedStamps.find((stamp) => stamp.id === activeStampId) ?? null : null),
     [activeStampId, orderedStamps]
+  );
+  const activeIndex = useMemo(
+    () => (activeStampId && !isMobileViewport ? orderedStamps.findIndex((stamp) => stamp.id === activeStampId) : null),
+    [activeStampId, isMobileViewport, orderedStamps]
   );
   const activeLayoutIndex = activeIndex !== null && activeIndex >= 0 ? activeIndex : null;
   const layout = useMemo(
@@ -1161,31 +1189,162 @@ export default function StampsPageClient({
     setOffset(nextOffset);
   }, [getCenteredOffset, interactive, layout, stopInertia, viewportSize]);
 
-  // 桌面端：滚轮平移，Ctrl/Cmd + 滚轮围绕指针缩放。
-  const handleWheel = useCallback((event: React.WheelEvent) => {
-    event.preventDefault();
+  // 桌面端展开印章时自动平滑居中并适配缩放，避免卡片溢出视口。
+  useEffect(() => {
+    if (!interactive || !ready || activeLayoutIndex === null || isMobileViewport) return;
+    const rect = layout.stampRects[activeLayoutIndex];
+    if (!rect || viewportSize.width === 0 || viewportSize.height === 0) return;
 
-    if (event.ctrlKey || event.metaKey) {
-      const rect = viewportRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const multiplier = Math.exp(-event.deltaY * 0.0025);
-      setZoomAtPoint(zoomRef.current * multiplier, {
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
+    const maxZoomW = (viewportSize.width - 96) / rect.width;
+    const maxZoomH = (viewportSize.height - 168) / rect.height;
+    const nextZoom = clampZoom(Math.min(Math.max(zoomRef.current, 0.85), maxZoomW, maxZoomH, 1));
+    const cardCenterX = CANVAS_SIZE / 2 + rect.x;
+    const cardCenterY = CANVAS_SIZE / 2 + rect.y;
+    const nextOffset = clampOffset(
+      viewportSize.width / 2 - cardCenterX * nextZoom,
+      viewportSize.height / 2 - cardCenterY * nextZoom,
+      nextZoom
+    );
+    zoomRef.current = nextZoom;
+    offsetRef.current = nextOffset;
+    setZoom(nextZoom);
+    setOffset(nextOffset);
+  }, [activeLayoutIndex, clampOffset, interactive, isMobileViewport, layout.stampRects, ready, viewportSize.height, viewportSize.width]);
+
+  // 原生非被动 wheel 监听：避免 React 合成 wheel 被动报错，支持滚轮平移与 Ctrl/Cmd 缩放。
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport || !interactive) return;
+
+    const onWheel = (event: WheelEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-stamp-sheet='true']")) return;
+      event.preventDefault();
+
+      if (event.ctrlKey || event.metaKey) {
+        const rect = viewport.getBoundingClientRect();
+        const multiplier = Math.exp(-event.deltaY * 0.0025);
+        setZoomAtPoint(zoomRef.current * multiplier, {
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        });
+        return;
+      }
+
+      setOffset((current) => {
+        const next = clampOffset(
+          current.x - event.deltaX,
+          current.y - event.deltaY,
+          zoomRef.current
+        );
+        offsetRef.current = next;
+        return next;
       });
-      return;
+    };
+
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
+  }, [clampOffset, interactive, setZoomAtPoint]);
+
+  // 键盘支持：Esc 关闭当前印章，方向键平移，+/-/0 缩放。
+  useEffect(() => {
+    if (!interactive) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && activeStampId) {
+        event.preventDefault();
+        setActiveStampId(null);
+        return;
+      }
+
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const panStep = 140;
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setOffset((current) => {
+          const next = clampOffset(current.x + panStep, current.y, zoomRef.current);
+          offsetRef.current = next;
+          return next;
+        });
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setOffset((current) => {
+          const next = clampOffset(current.x - panStep, current.y, zoomRef.current);
+          offsetRef.current = next;
+          return next;
+        });
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setOffset((current) => {
+          const next = clampOffset(current.x, current.y + panStep, zoomRef.current);
+          offsetRef.current = next;
+          return next;
+        });
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setOffset((current) => {
+          const next = clampOffset(current.x, current.y - panStep, zoomRef.current);
+          offsetRef.current = next;
+          return next;
+        });
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomAtViewportCenter(zoomRef.current + ZOOM_STEP);
+      } else if (event.key === "-") {
+        event.preventDefault();
+        zoomAtViewportCenter(zoomRef.current - ZOOM_STEP);
+      } else if (event.key === "0") {
+        event.preventDefault();
+        zoomAtViewportCenter(1);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeStampId, clampOffset, interactive, zoomAtViewportCenter]);
+
+  const handlePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || event.pointerType !== "mouse" || event.button !== 0) return;
+    stopInertia();
+    isPointerDragging.current = true;
+    pointerDraggedBeyondThreshold.current = false;
+    pointerStartPos.current = { x: event.clientX, y: event.clientY };
+    pointerStartOffset.current = { ...offsetRef.current };
+  }, [interactive, stopInertia]);
+
+  const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerDragging.current || event.pointerType !== "mouse") return;
+    const dx = event.clientX - pointerStartPos.current.x;
+    const dy = event.clientY - pointerStartPos.current.y;
+    if (!pointerDraggedBeyondThreshold.current && Math.hypot(dx, dy) < 6) return;
+
+    if (!pointerDraggedBeyondThreshold.current) {
+      pointerDraggedBeyondThreshold.current = true;
+      setIsMouseDragging(true);
     }
 
-    setOffset((current) => {
-      const next = clampOffset(
-        current.x - event.deltaX,
-        current.y - event.deltaY,
-        zoomRef.current
-      );
-      offsetRef.current = next;
-      return next;
-    });
-  }, [clampOffset, setZoomAtPoint]);
+    const next = clampOffset(
+      pointerStartOffset.current.x + dx,
+      pointerStartOffset.current.y + dy,
+      zoomRef.current
+    );
+    offsetRef.current = next;
+    setOffset(next);
+  }, [clampOffset]);
+
+  const handlePointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerDragging.current || event.pointerType !== "mouse") return;
+    isPointerDragging.current = false;
+    if (pointerDraggedBeyondThreshold.current) {
+      suppressNextClick.current = true;
+      window.setTimeout(() => {
+        suppressNextClick.current = false;
+      }, 80);
+    }
+    pointerDraggedBeyondThreshold.current = false;
+    setIsMouseDragging(false);
+  }, []);
 
   const handleTouchStart = useCallback((event: React.TouchEvent) => {
     stopInertia();
@@ -1281,6 +1440,7 @@ export default function StampsPageClient({
 
     if (!isTouching.current) return;
     isTouching.current = false;
+    if (reduceMotion) return;
 
     const vx = velocity.current.x;
     const vy = velocity.current.y;
@@ -1309,7 +1469,7 @@ export default function StampsPageClient({
     };
 
     rafId.current = requestAnimationFrame(animate);
-  }, [clampOffset]);
+  }, [clampOffset, reduceMotion]);
 
   useEffect(() => {
     return () => {
@@ -1325,35 +1485,51 @@ export default function StampsPageClient({
       ref={viewportRef}
       aria-hidden={!interactive}
       inert={!interactive ? true : undefined}
-      className={`theme-muji relative select-none overflow-hidden dark:bg-site-neutral-950 ${
-        embedded ? "h-full w-full" : "h-screen w-screen"
+      className={`theme-muji relative select-none overflow-hidden ${
+        embedded ? "h-full w-full" : "h-dvh w-full"
       }`}
       style={{ backgroundColor: "var(--muji-bg)" }}
     >
       {!ready && (
-        <div className="h-full w-full flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 border-site-neutral-300 dark:border-site-neutral-600 border-t-neutral-900 dark:border-t-white animate-spin" />
+        <div className="flex h-full w-full items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-site-stone-300 border-t-site-ink motion-reduce:animate-none" />
         </div>
       )}
 
       {ready && (
         <div
-          className={`absolute ${interactive ? "touch-none" : "pointer-events-none"}`}
+          className={`absolute ${
+            interactive
+              ? isMouseDragging
+                ? "touch-none cursor-grabbing"
+                : "touch-none cursor-grab"
+              : "pointer-events-none"
+          }`}
           style={{
             width: CANVAS_SIZE,
             height: CANVAS_SIZE,
             transform: `translate(${offset.x}px, ${offset.y}px) scale(${displayScale})`,
             transformOrigin: "0 0",
           }}
-          onWheel={interactive ? handleWheel : undefined}
+          onPointerDown={interactive ? handlePointerDown : undefined}
+          onPointerMove={interactive ? handlePointerMove : undefined}
+          onPointerUp={interactive ? handlePointerUp : undefined}
+          onPointerCancel={interactive ? handlePointerUp : undefined}
+          onPointerLeave={interactive ? handlePointerUp : undefined}
           onTouchStart={interactive ? handleTouchStart : undefined}
           onTouchMove={interactive ? handleTouchMove : undefined}
           onTouchEnd={interactive ? handleTouchEnd : undefined}
           onTouchCancel={interactive ? handleTouchEnd : undefined}
+          onClickCapture={(event) => {
+            if (suppressNextClick.current) {
+              event.stopPropagation();
+              event.preventDefault();
+            }
+          }}
           onClick={interactive ? () => setActiveStampId(null) : undefined}
         >
           <div
-            className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"
+            className="absolute inset-0 opacity-[0.04]"
             style={{
               backgroundImage: `radial-gradient(circle, currentColor 1px, transparent 1px)`,
               backgroundSize: "40px 40px",
@@ -1370,14 +1546,14 @@ export default function StampsPageClient({
             }}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
+              initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.6 }}
-              className="bg-site-neutral-50 dark:bg-site-neutral-900 rounded-2xl px-6 py-5 h-full w-full flex flex-col justify-between overflow-hidden shadow-sm"
+              transition={{ duration: reduceMotion ? 0 : 0.5 }}
+              className="flex h-full w-full flex-col justify-between overflow-hidden rounded-2xl border border-site-stone-300 bg-site-neutral-50 px-6 py-5 shadow-sm"
             >
-              <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-bold text-site-neutral-900 dark:text-site-neutral-50 tracking-tight">
-                  駅スタンプ <span className="inline-block animate-pulse">👋</span>
+              <div className="flex items-center justify-between gap-4">
+                <h1 className="font-serif text-2xl font-bold tracking-tight text-site-neutral-900">
+                  駅スタンプ · 车站印章簿
                 </h1>
                 {validNavLinks.length > 0 && (
                   <div className="flex items-center gap-4">
@@ -1385,10 +1561,10 @@ export default function StampsPageClient({
                       <Link
                         key={link.label}
                         href={link.href}
-                        className="flex items-center gap-1 text-xs font-medium text-site-neutral-700 dark:text-site-neutral-300 hover:text-site-neutral-900 dark:hover:text-site-neutral-50 transition-colors group"
+                        className="group flex items-center gap-1 text-xs font-medium text-site-stone-700 transition-colors hover:text-site-ink"
                       >
-                        <span className="flex items-center justify-center w-4 h-4 rounded-full bg-site-neutral-900 dark:bg-site-neutral-50 text-site-neutral-50 dark:text-site-neutral-900 text-[8px] group-hover:scale-110 transition-transform">
-                          <Plus className="w-2.5 h-2.5" />
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-site-neutral-900 text-[8px] text-site-neutral-50 transition-transform group-hover:scale-110">
+                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
                         </span>
                         {link.label}
                       </Link>
@@ -1396,27 +1572,28 @@ export default function StampsPageClient({
                   </div>
                 )}
               </div>
-              <p className="text-sm font-medium text-site-neutral-800 dark:text-site-neutral-200 leading-relaxed max-w-md">
-                这是我的日本车站印章收藏。每一次旅行，每一个车站，都留下了独特的印记。
+              <p className="max-w-md text-sm leading-relaxed text-site-stone-700">
+                这是我的日本车站印章收藏，共 {stamps.length} 枚。拖拽或滚轮平移，Ctrl/Cmd + 滚轮缩放，点击任意印章展开站台随记。
               </p>
               <div className="flex items-end justify-between gap-4">
                 <div className="min-w-0" onClick={(event) => event.stopPropagation()}>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5" role="group" aria-label="分组方式">
                     {GROUP_MODES.map((mode) => {
                       const isSelected = groupMode === mode.key;
                       return (
                         <button
                           key={mode.key}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => {
                             setGroupMode(mode.key);
                             setSelectedGroupValue(null);
                             setActiveStampId(null);
                           }}
-                          className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                          className={`min-h-8 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 ${
                             isSelected
-                              ? "bg-site-neutral-900 text-site-neutral-50 dark:bg-site-neutral-50 dark:text-site-neutral-900"
-                              : "bg-site-neutral-200/65 text-site-neutral-600 hover:bg-site-neutral-300/70 dark:bg-site-neutral-800 dark:text-site-neutral-300 dark:hover:bg-site-neutral-700"
+                              ? "bg-site-neutral-900 text-site-neutral-50"
+                              : "bg-site-stone-200 text-site-stone-700 hover:bg-site-stone-300"
                           }`}
                         >
                           {mode.label}
@@ -1424,20 +1601,21 @@ export default function StampsPageClient({
                       );
                     })}
                   </div>
-                  <div className="mt-2 flex max-h-[76px] max-w-[390px] flex-wrap items-center gap-1.5 overflow-y-auto pr-1">
+                  <div className="mt-2 flex max-h-[84px] max-w-[390px] flex-wrap items-center gap-1.5 overflow-y-auto pr-1" role="group" aria-label="按地区或铁路公司筛选">
                     <button
                       type="button"
+                      aria-pressed={selectedGroupValue === null}
                       onClick={() => {
                         setSelectedGroupValue(null);
                         setActiveStampId(null);
                       }}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      className={`min-h-7 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 ${
                         selectedGroupValue === null
-                          ? "bg-site-neutral-900 text-site-neutral-50 dark:bg-site-neutral-50 dark:text-site-neutral-900"
-                          : "bg-site-neutral-200/65 text-site-neutral-600 hover:bg-site-neutral-300/70 dark:bg-site-neutral-800 dark:text-site-neutral-300 dark:hover:bg-site-neutral-700"
+                          ? "bg-site-neutral-900 text-site-neutral-50"
+                          : "bg-site-stone-200 text-site-stone-700 hover:bg-site-stone-300"
                       }`}
                     >
-                      All
+                      全部
                     </button>
                     {groupOptions.map((option) => {
                       const isSelected = selectedGroupValue === option.value;
@@ -1445,14 +1623,15 @@ export default function StampsPageClient({
                         <button
                           key={option.value}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => {
                             setSelectedGroupValue(isSelected ? null : option.value);
                             setActiveStampId(null);
                           }}
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          className={`min-h-7 cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 ${
                             isSelected
-                              ? "bg-site-neutral-900 text-site-neutral-50 dark:bg-site-neutral-50 dark:text-site-neutral-900"
-                              : "bg-site-neutral-200/65 text-site-neutral-600 hover:bg-site-neutral-300/70 dark:bg-site-neutral-800 dark:text-site-neutral-300 dark:hover:bg-site-neutral-700"
+                              ? "bg-site-neutral-900 text-site-neutral-50"
+                              : "bg-site-stone-200 text-site-stone-700 hover:bg-site-stone-300"
                           }`}
                           title={`${option.value} · ${option.count}`}
                         >
@@ -1462,7 +1641,7 @@ export default function StampsPageClient({
                     })}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 text-xs font-mono text-site-neutral-600 dark:text-site-neutral-400 whitespace-nowrap">
+                <div className="flex items-center gap-2 whitespace-nowrap font-mono text-xs text-site-stone-600">
                   <span>東京 JST</span>
                   <span className="tabular-nums">{tokyoTime || "--:--:--"}</span>
                 </div>
@@ -1477,12 +1656,13 @@ export default function StampsPageClient({
               index={index}
               layoutRect={layout.stampRects[index]}
               stamps={orderedStamps}
-              isActive={activeStampId === stamp.id}
-              hasActive={activeStampId !== null}
+              isActive={!isMobileViewport && activeStampId === stamp.id}
+              hasActive={!isMobileViewport && activeStampId !== null}
               isFilteredOut={
                 selectedGroupValue !== null &&
                 getStampGroupValue(stamp, groupMode) !== selectedGroupValue
               }
+              reduceMotion={reduceMotion}
               onOpen={() => setActiveStampId(stamp.id)}
               onClose={() => setActiveStampId(null)}
             />
@@ -1490,38 +1670,88 @@ export default function StampsPageClient({
         </div>
       )}
 
+      {/* 移动端：自适应底部详情抽屉，避免 852px 卡片爆出手机屏幕 */}
+      {interactive && isMobileViewport && activeStamp && (
+        <div
+          data-stamp-sheet="true"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeStamp.station.name} 车站印章详情`}
+          className="fixed inset-0 z-50 flex items-end bg-site-neutral-950/45 backdrop-blur-xs"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setActiveStampId(null);
+          }}
+        >
+          <div className="flex max-h-[84dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-site-stone-300 bg-site-neutral-50 text-site-ink shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-site-stone-200 px-5 py-4">
+              <div className="min-w-0">
+                <p className="font-mono text-xs text-site-stone-600">{activeStamp.date}</p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold text-site-ink">
+                  {activeStamp.station.name}
+                </h2>
+                <p className="mt-1 text-xs text-site-stone-600">
+                  {activeStamp.station.line} · {activeStamp.station.prefecture}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStampId(null)}
+                aria-label="关闭车站详情"
+                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-site-stone-300 text-site-ink hover:bg-site-stone-200"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <div className="relative mx-auto aspect-square w-52">
+                <StampImage stamp={activeStamp} imageFailed={false} onImageFailed={() => undefined} expanded />
+              </div>
+              <div className="rounded-xl bg-site-stone-100 p-4">
+                <p className="mb-2 font-mono text-xs text-site-stone-600">站台随记</p>
+                <p className="text-sm leading-7 text-site-ink">
+                  {activeStamp.story ?? "这枚印章还没有写下故事。等下一次整理旅途照片时，再把当时的天气、路线和心情补上。"}
+                </p>
+              </div>
+              <div className="h-64">
+                <StampRouteMap stamp={activeStamp} stamps={orderedStamps} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {interactive && ready && (
         <div
           role="group"
           aria-label="画布缩放"
-          className="absolute bottom-4 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center overflow-hidden rounded-md border border-site-neutral-900/10 bg-site-neutral-50/90 text-site-neutral-800 shadow-md backdrop-blur-sm dark:border-site-neutral-50/15 dark:bg-site-neutral-900/90 dark:text-site-neutral-50"
+          className="absolute bottom-4 left-1/2 z-40 flex h-11 -translate-x-1/2 items-center overflow-hidden rounded-md border border-site-neutral-900/15 bg-site-neutral-50/92 text-site-neutral-800 shadow-md backdrop-blur-sm"
         >
           <button
             type="button"
             aria-label="缩小画布"
-            title="缩小画布"
+            title="缩小画布 (-)"
             disabled={zoom <= MIN_ZOOM + 0.001}
             onClick={() => zoomAtViewportCenter(zoomRef.current - ZOOM_STEP)}
-            className="flex h-full w-11 items-center justify-center transition-colors hover:bg-site-neutral-100 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-site-neutral-800"
+            className="flex h-full w-11 cursor-pointer items-center justify-center transition-colors hover:bg-site-stone-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ZoomOut className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label="恢复百分之百缩放"
-            title="恢复 100%"
+            title="恢复 100% (0)"
             onClick={() => zoomAtViewportCenter(1)}
-            className="h-full min-w-16 border-x border-site-neutral-900/10 px-3 text-xs font-medium tabular-nums transition-colors hover:bg-site-neutral-100 dark:border-site-neutral-50/15 dark:hover:bg-site-neutral-800"
+            className="h-full min-w-16 cursor-pointer border-x border-site-neutral-900/10 px-3 text-xs font-medium tabular-nums transition-colors hover:bg-site-stone-200"
           >
             {Math.round(zoom * 100)}%
           </button>
           <button
             type="button"
             aria-label="放大画布"
-            title="放大画布"
+            title="放大画布 (+)"
             disabled={zoom >= MAX_ZOOM - 0.001}
             onClick={() => zoomAtViewportCenter(zoomRef.current + ZOOM_STEP)}
-            className="flex h-full w-11 items-center justify-center transition-colors hover:bg-site-neutral-100 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-site-neutral-800"
+            className="flex h-full w-11 cursor-pointer items-center justify-center transition-colors hover:bg-site-stone-200 disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ZoomIn className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -1530,7 +1760,7 @@ export default function StampsPageClient({
             aria-label="适配画布内容"
             title="适配画布内容"
             onClick={fitContent}
-            className="flex h-full w-11 items-center justify-center border-l border-site-neutral-900/10 transition-colors hover:bg-site-neutral-100 dark:border-site-neutral-50/15 dark:hover:bg-site-neutral-800"
+            className="flex h-full w-11 cursor-pointer items-center justify-center border-l border-site-neutral-900/10 transition-colors hover:bg-site-stone-200"
           >
             <Scan className="h-4 w-4" aria-hidden="true" />
           </button>

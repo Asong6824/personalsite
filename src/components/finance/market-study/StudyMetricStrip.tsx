@@ -18,10 +18,10 @@ export default function StudyMetricStrip({ study }: { study: MarketStudyArtifact
           <div className="mb-4 flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: instrument.color }} aria-hidden="true" />
             <p className="text-xs font-semibold tracking-wide text-site-emerald-900">{instrument.symbol}</p>
-            <span className="truncate text-xs text-site-neutral-500">{instrument.name}</span>
+            <span className="truncate text-xs text-site-stone-600">{instrument.name}</span>
           </div>
           <p className="font-mono text-2xl font-semibold text-site-emerald-950">{percent(instrument.metrics.totalReturn)}</p>
-          <div className="mt-3 flex gap-4 text-[11px] text-site-neutral-500">
+          <div className="mt-3 flex gap-4 text-xs text-site-stone-600">
             <span>最大回撤 {percent(instrument.metrics.maxDrawdown)}</span>
             <span>{instrument.metrics.tradingDays} 个交易日</span>
           </div>

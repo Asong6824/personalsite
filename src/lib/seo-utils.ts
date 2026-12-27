@@ -263,9 +263,8 @@ export function generateEnhancedMetadata(options: MetadataOptions) {
     section,
   } = options;
 
-  const fullTitle = title.includes(SITE_CONFIG.name)
-    ? title
-    : `${title} | ${SITE_CONFIG.name}`;
+  const normalizedTitle = title.replace(new RegExp(`\\s*\\|\\s*${SITE_CONFIG.name}$`), "").trim();
+  const fullTitle = `${normalizedTitle} | ${SITE_CONFIG.name}`;
   const ogImageUrl = image
     ? image.startsWith("http")
       ? image
@@ -273,7 +272,7 @@ export function generateEnhancedMetadata(options: MetadataOptions) {
     : `${SITE_CONFIG.url}/default-og-image.png`;
 
   return {
-    title: fullTitle,
+    title: normalizedTitle,
     description,
     keywords: tags?.join(", "),
     authors: authors

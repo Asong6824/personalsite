@@ -7,7 +7,10 @@ import { BookOpen, CalendarDays, Clock3, UserRound } from "lucide-react";
 import { MDXRemote } from "next-mdx-remote/rsc";
 
 import { ArticleInfoItem } from "@/components/article/ArticleInfoItem";
-import { getArticleChannelStyle } from "@/components/article/article-channel-styles";
+import {
+  ARTICLE_PROSE_BASE_CLASSNAME,
+  getArticleChannelStyle,
+} from "@/components/article/article-channel-styles";
 import { createArticleMdxComponents } from "@/components/article/mdx-components";
 import { analyzeMdxComponents } from "@/lib/article/mdx-component-analysis";
 import { articleMdxOptions } from "@/lib/article/mdx-options";
@@ -94,14 +97,14 @@ export default async function EmbeddedDraftPreviewPage({
       {...(isTechChannel && { "data-tech-page": true })}
       {...(isLifeChannel && { "data-life-page": true })}
     >
-      <main
+      <div
         className={
           isEmbedded
             ? "mx-auto w-full max-w-[900px] px-6 pb-16 pt-8 sm:px-10"
             : "mx-auto w-[calc(100vw-2.5rem)] pb-14 pt-24 xl:w-[75vw]"
         }
       >
-        <div className="mx-auto article-container space-y-12">
+        <div className="article-container mx-auto space-y-12">
           <header className="space-y-5 border-b border-[var(--channel-border)] pb-8">
             <div className={`flex flex-wrap items-center gap-2 text-xs ${currentStyle.headerMeta}`}>
               <span className="rounded-full border border-[var(--channel-border)] bg-[var(--channel-card)] px-2.5 py-0.5 font-medium">
@@ -119,8 +122,8 @@ export default async function EmbeddedDraftPreviewPage({
             <h1
               className={`${
                 isEmbedded
-                  ? "text-3xl sm:text-4xl font-bold leading-tight"
-                  : "text-[clamp(2.6rem,5.4vw,4.8rem)] font-bold leading-[1.02]"
+                  ? "text-3xl font-bold leading-tight sm:text-4xl"
+                  : "text-[clamp(1.875rem,5vw,4.5rem)] font-bold leading-[1.08]"
               } break-words ${currentStyle.headerTitle}`}
             >
               {frontmatter.title || "未命名文章"}
@@ -163,21 +166,7 @@ export default async function EmbeddedDraftPreviewPage({
           )}
 
           <article className="mx-auto w-full min-w-0">
-            <div
-              className={`prose article-reading-prose dark:prose-invert max-w-none
-              ${currentStyle.prose}
-              [&_:not(pre)>code]:text-site-pink-600 dark:[&_:not(pre)>code]:text-site-pink-400
-              [&_:not(pre)>code]:bg-site-neutral-200/50 dark:[&_:not(pre)>code]:bg-site-neutral-800/50
-              [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-md
-              [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-sm
-              [&_:not(pre)>code]:before:content-none [&_:not(pre)>code]:after:content-none
-              prose-pre:bg-[var(--channel-card)] dark:prose-pre:bg-[var(--channel-card)]
-              prose-pre:text-[var(--channel-ink)]
-              prose-pre:rounded-xl
-              prose-pre:border prose-pre:border-[var(--channel-card-hover)]
-              prose-pre:p-4
-              prose-pre:my-6`}
-            >
+            <div className={`${ARTICLE_PROSE_BASE_CLASSNAME} ${currentStyle.prose}`}>
               <MDXRemote
                 source={content}
                 components={mdxComponents}
@@ -186,7 +175,7 @@ export default async function EmbeddedDraftPreviewPage({
             </div>
           </article>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

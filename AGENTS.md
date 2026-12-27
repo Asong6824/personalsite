@@ -67,6 +67,7 @@ npm run audit:dependencies  # 检查中危及以上依赖漏洞
 | 首页阶段、视觉与性能设计 | `docs/homepage-design.md` |
 | MDX 渲染链路 | `docs/mdx-rendering.md` |
 | 组件组织与 MDX 自定义组件 | `docs/components.md` |
+| 独立绘本制作区与网站成稿接入 | `docs/sketchbook-production.md` |
 | 手绘风格组件库（Sketchy） | `docs/sketchy-components.md` |
 | 数据系统（股票、数据集、Notion） | `docs/data-system.md` |
 | 开发约定（风格、缓存、环境变量） | `docs/conventions.md` |

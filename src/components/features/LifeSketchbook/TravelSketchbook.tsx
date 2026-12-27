@@ -65,7 +65,7 @@ function SketchbookScene({
   onPageOpen,
   onReady,
 }: SketchbookSceneProps) {
-  const sceneRef = useRef<HTMLElement>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const stylesheetRef = useRef<HTMLLinkElement>(null);
   const controllerRef = useRef<SketchbookRendererController | null>(null);
   const [stylesheetReady, setStylesheetReady] = useState(false);
@@ -114,11 +114,13 @@ function SketchbookScene({
         onError={() => onError("手绘本样式加载失败")}
       />
       <div className="wash" aria-hidden="true" />
-      <main ref={sceneRef} className="page home">
+      <div ref={sceneRef} className="page home">
         <header className="top">
-          <button id="navTop" className="name" type="button">
-            {copy.title}
-          </button>
+          <h1 style={{ margin: 0, fontSize: "inherit", fontWeight: "inherit" }}>
+            <button id="navTop" className="name" type="button">
+              {copy.title}
+            </button>
+          </h1>
           <nav aria-label="手绘本目录导航">
             <button id="navJournal" type="button">旅行目录</button>
             <button id="navAbout" type="button">关于</button>
@@ -226,7 +228,7 @@ function SketchbookScene({
         </section>
         <div className="rule short" aria-hidden="true" />
         <p className="foot">{copy.footer}</p>
-      </main>
+      </div>
     </>
   );
 }

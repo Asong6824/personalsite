@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Newsreader, Noto_Serif_SC } from 'next/font/google';
 import Navbar from '@/components/layout/Navbar';
+import SiteFooter from '@/components/layout/SiteFooter';
 import PerformanceMonitor from '@/components/debug/PerformanceMonitor';
 import RouteTransitionFeedback from '@/components/layout/RouteTransitionFeedback';
 import { SITE_CONFIG } from '@/lib/seo-utils';
@@ -66,12 +67,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 style={{ backgroundColor: SITE_WARM_BACKGROUND }}
                 suppressHydrationWarning
             >
+                <a
+                    href="#main-content"
+                    className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-site-ink focus:bg-site-canvas focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-site-ink focus:shadow-lg"
+                >
+                    跳到主要内容
+                </a>
                 <PerformanceMonitor />
                 <Suspense fallback={null}>
                     <RouteTransitionFeedback />
                 </Suspense>
                 <Navbar />
-                <main>{children}</main>
+                <main id="main-content">{children}</main>
+                <SiteFooter />
             </body>
         </html>
     );

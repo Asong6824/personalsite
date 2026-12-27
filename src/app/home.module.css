@@ -87,7 +87,7 @@
 
 /* Custom gradients & interactive textures */
 .scholarlyTheme .primaryButton {
-  background: linear-gradient(155deg, var(--color-site-blue-600), var(--color-site-blue-800)) !important;
+  background: linear-gradient(155deg, var(--color-site-blue-700), var(--color-site-blue-900)) !important;
   color: var(--color-site-stone-50) !important;
   border: none !important;
 }
@@ -101,10 +101,11 @@
   background: transparent !important;
   border: none !important;
   border-bottom: 1px solid var(--theme-outline-variant) !important;
-  outline: none !important;
   transition: border-color 0.2s ease;
 }
 
-.scholarlyTheme .inputField:focus {
+.scholarlyTheme .inputField:focus-visible {
   border-bottom-color: var(--theme-primary) !important;
+  outline: 2px solid var(--color-site-blue-600);
+  outline-offset: 2px;
 }

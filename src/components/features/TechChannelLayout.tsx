@@ -1,4 +1,3 @@
-// src/components/features/TechChannelLayout.jsx
 "use client";
 
 import React from 'react';
@@ -7,21 +6,34 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { format, parseISO } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
+import { ArrowUpRight } from 'lucide-react';
 
 import ProgrammerDetails from '@/components/features/ProgrammerDetails';
+import type { ChannelConfig, Post } from '@/types';
 
-export default function TechChannelLayout({ channelKey, channelConfig, posts }) {
-    // 按专栏分组文章
+interface TechChannelLayoutProps {
+    channelKey: string;
+    channelConfig: ChannelConfig;
+    posts: Post[];
+}
+
+export default function TechChannelLayout({
+    channelKey,
+    channelConfig,
+    posts,
+}: TechChannelLayoutProps) {
     const postsByColumn = React.useMemo(() => {
-        const grouped = {};
+        const grouped: Record<string, { config: ChannelConfig['columns'][string]; posts: Post[] }> = {};
 
-        posts.forEach(post => {
+        posts.forEach((post) => {
             if (post.channel === channelKey) {
                 const columnKey = post.column;
+                const config = channelConfig.columns[columnKey];
+                if (!config) return;
                 if (!grouped[columnKey]) {
                     grouped[columnKey] = {
-                        config: channelConfig.columns[columnKey],
-                        posts: []
+                        config,
+                        posts: [],
                     };
                 }
                 grouped[columnKey].posts.push(post);
@@ -31,213 +43,205 @@ export default function TechChannelLayout({ channelKey, channelConfig, posts }) 
         return grouped;
     }, [posts, channelKey, channelConfig]);
 
-    // 获取精选文章（最多6篇）
     const featuredPosts = posts.slice(0, 6);
 
     return (
-        <div className="min-h-screen" style={{ backgroundColor: 'var(--channel-bg)' }} data-tech-page>
-            {/* Hero Section */}
+        <div className="min-h-screen bg-[var(--channel-bg)] text-[var(--channel-ink)]" data-tech-page>
             <motion.section
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8 }}
-                className="relative min-h-screen flex items-center justify-center py-16 md:py-20 pt-20 md:pt-24 lg:pt-28"
-                style={{ backgroundColor: 'var(--channel-bg)' }}
+                transition={{ duration: 0.6 }}
+                className="relative flex min-h-[78svh] items-center justify-center border-b border-site-ink/15 py-16 pt-28 md:py-24 md:pt-32"
             >
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 md:gap-12">
-                        {/* 左侧标语 */}
-                        <motion.div
-                            initial={{ opacity: 0, x: -30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.3 }}
-                            className="flex-1 flex flex-col justify-center text-center lg:text-left"
-                        >
-                            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-6 leading-tight" style={{ color: 'var(--channel-ink)' }}>
+                <div className="mx-auto w-full max-w-7xl px-6 sm:px-10 lg:px-12">
+                    <div className="flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+                        <div className="flex-1 text-left">
+                            <h1 className="font-serif text-4xl font-semibold leading-tight tracking-[-0.03em] text-[var(--channel-ink)] sm:text-5xl lg:text-6xl">
                                 探索技术前沿
                             </h1>
-                            <p className="text-lg sm:text-xl md:text-2xl mb-6 md:mb-8 leading-relaxed" style={{ color: 'var(--channel-muted)' }}>
+                            <p className="mt-5 text-lg leading-relaxed text-[var(--channel-muted)] sm:text-xl md:text-2xl">
                                 谦逊，自驱，持续
                             </p>
-                            <p className="text-base md:text-lg max-w-2xl mx-auto lg:mx-0" style={{ color: 'var(--channel-muted)' }}>
-                                拥抱变化，持续进步。探索技术与系统的边界，让有趣发生
+                            <p className="mt-4 max-w-xl text-base leading-7 text-[var(--channel-muted)] md:text-lg">
+                                拥抱变化，持续进步。探索技术与系统的边界，让有趣发生。
                             </p>
-                        </motion.div>
+                            <div className="mt-8 flex flex-wrap items-center gap-4">
+                                <a
+                                    href="#tech-columns"
+                                    className="inline-flex min-h-11 items-center border border-site-ink bg-site-ink px-5 py-2.5 text-sm font-medium text-site-canvas transition-opacity hover:opacity-85"
+                                >
+                                    浏览技术专栏
+                                </a>
+                                <a
+                                    href="#tech-posts"
+                                    className="inline-flex min-h-11 items-center border border-site-ink/25 px-5 py-2.5 text-sm font-medium text-site-ink transition-colors hover:bg-site-stone-200"
+                                >
+                                    最近文章 ({posts.length})
+                                </a>
+                            </div>
+                        </div>
 
-                        {/* 右侧SVG图像 */}
-                        <motion.div
-                            initial={{ opacity: 0, x: 30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: 0.4 }}
-                            className="flex-1 flex justify-center items-center mt-8 lg:mt-0 lg:pl-8 xl:pl-12"
-                        >
+                        <div className="flex flex-1 items-center justify-center lg:pl-8">
                             <div className="w-full max-w-sm md:max-w-md lg:max-w-lg">
                                 <Image
                                     src="/images/channels/tech-cover.svg"
                                     alt="技术频道插图"
                                     width={500}
                                     height={400}
-                                    className="w-full h-auto"
+                                    className="h-auto w-full"
                                     priority
                                 />
                             </div>
-                        </motion.div>
+                        </div>
                     </div>
                 </div>
             </motion.section>
 
-            {/* 技术世界栏目 */}
             <ProgrammerDetails />
 
-            {/* 精选专栏 */}
-            <section className="py-12 md:py-16 lg:py-24">
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6 }}
-                        className="text-center mb-8 md:mb-12"
-                    >
-                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 md:mb-4" style={{ color: 'var(--channel-ink)' }}>
-                            精选专栏
-                        </h2>
-                        <p className="text-base md:text-lg max-w-2xl mx-auto" style={{ color: 'var(--channel-muted)' }}>
-                            深入探索各个技术领域，分享实战经验与最佳实践
-                        </p>
-                    </motion.div>
+            <section id="tech-columns" className="border-b border-site-ink/15 py-16 lg:py-24">
+                <div className="mx-auto w-full max-w-7xl px-6 sm:px-10 lg:px-12">
+                    <div className="mb-10 flex flex-col gap-3 md:mb-12 md:flex-row md:items-end md:justify-between">
+                        <div>
+                            <h2 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[var(--channel-ink)] md:text-4xl">
+                                精选专栏
+                            </h2>
+                            <p className="mt-2 max-w-2xl text-base text-[var(--channel-muted)]">
+                                深入探索各个技术领域，分享实战经验与工程思考
+                            </p>
+                        </div>
+                        <Link
+                            href="/blog/columns"
+                            className="inline-flex min-h-11 items-center text-sm font-medium text-site-stone-700 transition-colors hover:text-site-ink"
+                        >
+                            查看全站专栏 →
+                        </Link>
+                    </div>
 
-                    <div className="space-y-6 md:space-y-8">
-                        {Object.entries(postsByColumn).map(([columnKey, { config, posts: columnPosts }]: [string, any], index) => (
-                            <div
-                                key={columnKey}
-                                className="rounded-2xl overflow-hidden transition-shadow duration-300"
-                                style={{ backgroundColor: 'var(--channel-card)', border: '1px solid var(--channel-border)' }}
-                            >
-                                <div className="flex flex-col md:flex-row h-auto md:h-64">
-                                    {/* 左侧图片 */}
-                                    <div className="w-full md:w-1/2 h-48 sm:h-56 md:h-full relative overflow-hidden">
-                                        {config.coverImage ? (
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        {Object.entries(postsByColumn).map(([columnKey, { config, posts: columnPosts }]) => {
+                            const coverSrc = config.cover || config.coverImage;
+                            return (
+                                <Link
+                                    key={columnKey}
+                                    href={`/blog/${channelKey}/${columnKey}`}
+                                    className="group flex flex-col overflow-hidden border border-[var(--channel-border)] bg-[var(--channel-card)] transition-colors duration-200 hover:bg-[var(--channel-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600"
+                                >
+                                    {coverSrc ? (
+                                        <div className="relative h-52 w-full overflow-hidden border-b border-[var(--channel-border)]">
                                             <Image
-                                                src={config.coverImage}
+                                                src={coverSrc}
                                                 alt={config.name || '专栏封面'}
                                                 fill
-                                                style={{ objectFit: 'cover' }}
-                                                className="transition-transform duration-300 hover:scale-105"
+                                                className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                                                 sizes="(max-width: 768px) 100vw, 50vw"
                                             />
-                                        ) : (
-                                            <div className="w-full h-full bg-site-gray-200 flex items-center justify-center">
-                                                <span className="text-sm" style={{ color: 'var(--channel-muted)' }}>专栏首图占位 (16:9)</span>
-                                            </div>
-                                        )}
-                                    </div>
+                                        </div>
+                                    ) : null}
 
-                                    {/* 右侧内容 */}
-                                    <div className="w-full md:w-1/2 p-6 md:p-8 flex flex-col justify-center">
-                                        <h3 className="text-xl md:text-2xl font-bold mb-3 md:mb-4" style={{ color: 'var(--channel-ink)' }}>
-                                            {config.name}
-                                        </h3>
-                                        <p className="mb-4 md:mb-6 line-clamp-3 text-sm md:text-base" style={{ color: 'var(--channel-muted)' }}>
-                                            {config.description}
-                                        </p>
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-xs md:text-sm" style={{ color: 'var(--channel-muted)' }}>
-                                                {columnPosts.length} 篇文章
-                                            </span>
-                                            <Link
-                                                href={`/blog/${channelKey}/${columnKey}`}
-                                                className="font-medium text-sm md:text-base"
-                                                style={{ color: 'var(--channel-ink)' }}
-                                            >
-                                                Read More →
-                                            </Link>
+                                    <div className="flex flex-1 flex-col justify-between p-6 md:p-8">
+                                        <div>
+                                            <div className="mb-3 flex items-center justify-between font-mono text-xs text-[var(--channel-muted)]">
+                                                <span>{columnKey.toUpperCase()}</span>
+                                                <span>{columnPosts.length} 篇文章</span>
+                                            </div>
+                                            <h3 className="font-serif text-2xl font-semibold text-[var(--channel-ink)]">
+                                                {config.name}
+                                            </h3>
+                                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--channel-muted)] md:text-base">
+                                                {config.description}
+                                            </p>
+                                        </div>
+                                        <div className="mt-6 flex items-center justify-between border-t border-site-ink/12 pt-4 text-sm font-medium text-[var(--channel-ink)]">
+                                            <span>阅读专栏</span>
+                                            <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                                         </div>
                                     </div>
-                                </div>
-                            </div>
-                        ))}
+                                </Link>
+                            );
+                        })}
                     </div>
                 </div>
             </section>
 
-            {/* 精选文章 */}
-            <section className="py-12 md:py-16 lg:py-24" style={{ backgroundColor: 'var(--channel-bg)' }}>
-                <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6 }}
-                        className="text-center mb-8 md:mb-12"
-                    >
-                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 md:mb-4" style={{ color: 'var(--channel-ink)' }}>
-                            精选文章
-                        </h2>
-                        <p className="text-base md:text-lg max-w-2xl mx-auto" style={{ color: 'var(--channel-muted)' }}>
-                            最新的技术洞察与实践分享
-                        </p>
-                    </motion.div>
+            <section id="tech-posts" className="py-16 lg:py-24">
+                <div className="mx-auto w-full max-w-7xl px-6 sm:px-10 lg:px-12">
+                    <div className="mb-10 flex flex-col gap-3 md:mb-12 md:flex-row md:items-end md:justify-between">
+                        <div>
+                            <h2 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[var(--channel-ink)] md:text-4xl">
+                                精选文章
+                            </h2>
+                            <p className="mt-2 max-w-2xl text-base text-[var(--channel-muted)]">
+                                最新的技术洞察与工程实践
+                            </p>
+                        </div>
+                        <Link
+                            href="/blog"
+                            className="inline-flex min-h-11 items-center text-sm font-medium text-site-stone-700 transition-colors hover:text-site-ink"
+                        >
+                            浏览全部文章 →
+                        </Link>
+                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-                        {featuredPosts.map((post, index) => (
-                                <motion.article
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                        {featuredPosts.map((post) => {
+                            const columnName = post.column ? postsByColumn[post.column]?.config?.name : undefined;
+                            return (
+                                <article
                                     key={post.slug}
-                                    initial={{ opacity: 0, y: 30 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: index * 0.1, duration: 0.6 }}
-                                    className="rounded-xl transition-shadow duration-300 overflow-hidden"
-                                    style={{ backgroundColor: 'var(--channel-card)', border: '1px solid var(--channel-border)' }}
+                                    className="group flex flex-col overflow-hidden border border-[var(--channel-border)] bg-[var(--channel-card)] transition-colors duration-200 hover:bg-[var(--channel-card-hover)]"
                                 >
-                                    <Link href={`/blog/${post.slug}`}>
-                                        {/* 文章图片 */}
-                                        <div className="aspect-video relative overflow-hidden">
-                                            {post.coverImage ? (
-                                                <img
+                                    <Link
+                                        href={`/blog/${post.slug}`}
+                                        className="flex h-full flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-site-blue-600"
+                                    >
+                                        {post.coverImage ? (
+                                            <div className="relative aspect-video w-full overflow-hidden border-b border-[var(--channel-border)]">
+                                                <Image
                                                     src={post.coverImage}
                                                     alt={post.title || '文章封面'}
-                                                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                                                    fill
+                                                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                                                 />
-                                            ) : (
-                                                <div className="w-full h-full bg-site-gray-200 flex items-center justify-center">
-                                                    <span className="text-xs sm:text-sm" style={{ color: 'var(--channel-muted)' }}>文章首图占位 (16:9)</span>
-                                                </div>
-                                            )}
+                                            </div>
+                                        ) : null}
 
-                                            {/* 置顶和分类标签 */}
-                                            <div className="absolute top-2 sm:top-4 left-2 sm:left-4 flex gap-1 sm:gap-2">
-                                                {post.pinned && (
-                                                    <span className="bg-site-red-500 text-site-neutral-50 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium">
-                                                        置顶
-                                                    </span>
-                                                )}
-                                                {post.column && (
-                                                    <span className="bg-site-blue-500 text-site-neutral-50 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium">
-                                                        {postsByColumn[post.column]?.config?.name}
-                                                    </span>
+                                        <div className="flex flex-1 flex-col justify-between p-6">
+                                            <div>
+                                                <div className="mb-3 flex flex-wrap items-center gap-2">
+                                                    {post.pinned && (
+                                                        <span className="bg-site-red-700 px-2 py-0.5 text-xs font-medium text-site-stone-50">
+                                                            置顶
+                                                        </span>
+                                                    )}
+                                                    {columnName && (
+                                                        <span className="border border-site-ink/20 bg-site-canvas px-2 py-0.5 font-mono text-xs text-site-ink">
+                                                            {columnName}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <h3 className="font-serif text-xl font-semibold leading-snug text-[var(--channel-ink)] line-clamp-2">
+                                                    {post.title}
+                                                </h3>
+                                                {post.excerpt && (
+                                                    <p className="mt-3 line-clamp-3 text-sm leading-6 text-[var(--channel-muted)]">
+                                                        {post.excerpt}
+                                                    </p>
                                                 )}
                                             </div>
-                                        </div>
 
-                                        {/* 文章内容 */}
-                                        <div className="p-4 sm:p-6">
-                                            <h3 className="text-lg sm:text-xl font-bold mb-2 sm:mb-3 line-clamp-2" style={{ color: 'var(--channel-ink)' }}>
-                                                {post.title}
-                                            </h3>
-                                            {post.excerpt && (
-                                                <p className="mb-3 sm:mb-4 line-clamp-3 text-sm sm:text-base" style={{ color: 'var(--channel-muted)' }}>
-                                                    {post.excerpt}
-                                                </p>
-                                            )}
-
-                                            <div className="flex items-center justify-between text-xs sm:text-sm" style={{ color: 'var(--channel-muted)' }}>
+                                            <div className="mt-6 flex items-center justify-between border-t border-site-ink/12 pt-4 font-mono text-xs text-[var(--channel-muted)]">
                                                 <span>{post.author || '阿松'}</span>
                                                 <time dateTime={post.date}>
-                                                    {format(parseISO(post.date), 'yyyy年MM月dd日', { locale: zhCN })}
+                                                    {format(parseISO(post.date), 'yyyy.MM.dd', { locale: zhCN })}
                                                 </time>
                                             </div>
                                         </div>
                                     </Link>
-                                </motion.article>
-                        ))}
+                                </article>
+                            );
+                        })}
                     </div>
                 </div>
             </section>

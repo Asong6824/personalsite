@@ -92,10 +92,24 @@ export function LifeBookshelfExperience() {
   const [mode, setMode] = useState<ExperienceMode>("shelf");
   const [selection, setSelection] = useState<BookshelfSelection>(INITIAL_SELECTION);
   const selectedBook = bookshelfBooks[selection.index] ?? bookshelfBooks[0];
+  const urlSyncTimerRef = useRef<number | null>(null);
   const handleSelectionChange = useCallback((nextSelection: BookshelfSelection) => {
     setSelection(nextSelection);
-    router.replace(`${pathname}?book=${encodeURIComponent(nextSelection.id)}`, { scroll: false });
+    if (urlSyncTimerRef.current) {
+      window.clearTimeout(urlSyncTimerRef.current);
+    }
+    urlSyncTimerRef.current = window.setTimeout(() => {
+      router.replace(`${pathname}?book=${encodeURIComponent(nextSelection.id)}`, { scroll: false });
+    }, 300);
   }, [pathname, router]);
+
+  useEffect(() => {
+    return () => {
+      if (urlSyncTimerRef.current) {
+        window.clearTimeout(urlSyncTimerRef.current);
+      }
+    };
+  }, []);
   const selectionChangeRef = useRef(handleSelectionChange);
   selectionChangeRef.current = handleSelectionChange;
   const handleOpenRequest = useCallback((book: BookshelfBook) => {
@@ -193,11 +207,42 @@ export function LifeBookshelfExperience() {
             </span>
           </div>
         ) : (
-          <div className="max-w-lg text-center">
-            <p className="font-serif text-2xl">这台设备暂时无法开启 3D 书房</p>
-            <p className="mt-3 text-sm leading-6 text-site-stone-50/60">
+          <div className="mx-auto max-h-[72svh] w-full max-w-3xl overflow-y-auto px-6 py-8 text-left">
+            <p className="font-serif text-2xl text-site-stone-50">当前设备未启用 3D 书房，以下为静态书单</p>
+            <p className="mt-2 text-sm leading-6 text-site-stone-300">
               {error || "浏览器没有提供可用的 WebGL 图形环境。"}
             </p>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {bookshelfBooks.map((book) => {
+                const openHref = getBookshelfOpenHref(book);
+                return (
+                  <div
+                    key={book.id}
+                    className="flex flex-col justify-between border border-site-stone-50/15 bg-site-zinc-800/60 p-4"
+                  >
+                    <div>
+                      <p className="font-mono text-xs text-site-stone-300">
+                        {book.author} · {book.year}
+                      </p>
+                      <h2 className="mt-1 font-serif text-lg font-medium text-site-stone-50">
+                        {book.title}
+                      </h2>
+                      <p className="mt-2 line-clamp-2 text-xs leading-5 text-site-stone-300">
+                        {book.description}
+                      </p>
+                    </div>
+                    {openHref && (
+                      <Link
+                        href={openHref}
+                        className="mt-3 inline-flex text-xs font-medium text-site-amber-300 underline underline-offset-4 hover:text-site-amber-200"
+                      >
+                        {book.open.type === "sketchbook" ? "展开游记 →" : "阅读笔记 →"}
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -207,7 +252,7 @@ export function LifeBookshelfExperience() {
           <p className={styles.eyebrow}>Life archive · interactive edition</p>
           <h1 className={styles.title}>可翻阅的书房</h1>
           <p className={styles.hint}>
-            移动指针选择一册，点击封面打开；进入书中后拖拽纸页，或使用下方按钮翻阅。
+            左右切换或点击封面选册打开；进入书中后拖动纸页，或使用下方按钮翻阅。
           </p>
         </div>
 

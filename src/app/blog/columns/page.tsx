@@ -1,6 +1,12 @@
+import type { Metadata } from 'next';
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import { fetchPostsByColumn } from '@/lib/blog-source';
 import ColumnsPageClient from '@/components/features/ColumnsPageClient';
+
+export const metadata: Metadata = {
+  title: '全部专栏',
+  description: '按频道浏览大盈若冲的全部专题专栏与文章归档。',
+};
 
 export default async function ColumnsPage() {
   // 服务端获取所有频道下所有专栏的文章数据

@@ -52,6 +52,8 @@
 
 图书封面迁移完成前，`src/content/books.json` 使用站内通用占位图；不得重新向 `public/images/books/` 写入封面。印章图片字段必须是 TOS URL，不得新增 `/images/stamps/...` 路径。
 
+旅行绘本的参考资源、生成流水线和中间态统一存放于网站仓库外的同级 `../sketchbook-studio/`，不加入网站构建或运行时依赖。网站只接收获批成稿的已验证 TOS URL 与展示元数据；边界与接入步骤见 `docs/sketchbook-production.md`。
+
 ---
 
 ## 包管理

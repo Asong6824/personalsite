@@ -4,8 +4,8 @@ import { CHANNELS_CONFIG } from '@/lib/channels';
 import LifeChannelLayout from '@/components/features/LifeChannelLayout';
 
 export const metadata = {
-    title: '生活频道 | 阿松的个人网站',
-    description: '生活感悟与旅行记录，包含旅行记录、生活感悟等专栏内容。',
+    title: '生活频道',
+    description: '生活感悟与旅行记录，包含日本行纪、年度总结与杂记专栏。',
 };
 
 export default async function LifeChannelPage() {

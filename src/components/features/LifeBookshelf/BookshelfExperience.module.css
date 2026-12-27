@@ -1,6 +1,6 @@
 .experience {
   position: relative;
-  min-height: calc(100svh - 5rem);
+  min-height: 100svh;
   overflow: hidden;
   isolation: isolate;
   background: var(--color-site-zinc-900);
@@ -75,7 +75,7 @@
 
 .topCopy {
   position: absolute;
-  top: clamp(1rem, 3vw, 2.5rem);
+  top: calc(5rem + clamp(1rem, 2.5vw, 2rem));
   left: clamp(1rem, 4vw, 4rem);
   max-width: min(30rem, calc(100vw - 2rem));
   text-shadow: 0 1px 30px rgb(0 0 0 / 44%);
@@ -194,7 +194,7 @@
 
 .backLink {
   position: absolute;
-  top: clamp(1rem, 3vw, 2.5rem);
+  top: calc(5rem + clamp(1rem, 2.5vw, 2rem));
   right: clamp(1rem, 4vw, 4rem);
   display: inline-flex;
   min-height: 2.75rem;
@@ -236,7 +236,7 @@
 
 @media (max-width: 720px) {
   .topCopy {
-    top: 1rem;
+    top: calc(5rem + 0.75rem);
     left: 1rem;
   }
 
@@ -251,15 +251,14 @@
   }
 
   .backLink {
-    top: 1rem;
+    top: calc(5rem + 0.75rem);
     right: 1rem;
     width: 2.75rem;
     padding: 0;
     justify-content: center;
   }
 
-  .backLabel,
-  .buttonLabel {
+  .backLabel {
     position: absolute;
     width: 1px;
     height: 1px;

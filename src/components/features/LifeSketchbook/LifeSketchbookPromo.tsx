@@ -51,7 +51,7 @@ export function LifeSketchbookPromo() {
         <div className="relative aspect-[1.55/1] min-w-0">
           <div className="absolute inset-[12%_5%_4%] rounded-[50%] bg-site-stone-600/15 blur-3xl" aria-hidden="true" />
           <Image
-            src="/life/sketchbook/meng-to-sketchbook/marina-bay-skyline.png"
+            src="/life/sketchbook/meng-to-sketchbook/marina-bay-skyline.webp"
             alt="摊开的水彩旅行手绘本"
             fill
             sizes="(max-width: 1024px) 100vw, 60vw"

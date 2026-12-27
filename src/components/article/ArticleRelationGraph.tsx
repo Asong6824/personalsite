@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   forceCenter,
@@ -14,13 +14,10 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 
+import { ArticleRecommendations } from "@/components/article/ArticleRecommendations";
+import { startRouteTransition } from "@/lib/route-transition";
 import { SITE_WARM_BACKGROUND } from "@/lib/site-theme";
 import type { ArticleRecommendation } from "@/lib/article/recommendations";
-
-// ---------------------------------------------------------------------------
-// 文章关系图：把「接下来阅读」从卡片改造成 express 风格的手绘力导向图。
-// 以当前文章为中心节点，推荐文章为卫星节点，连线表示阅读关联。
-// ---------------------------------------------------------------------------
 
 const WIDTH = 960;
 const HEIGHT = 460;
@@ -34,6 +31,7 @@ interface RelationNode extends SimulationNodeDatum {
   label: string;
   kind: NodeKind;
   href?: string;
+  reason?: string;
   level: number;
   ordinal?: number;
   anchor?: { x: number; y: number };
@@ -51,7 +49,6 @@ function nodeMarkerPath(node: RelationNode) {
   const y = NODE_SIZE / 2;
 
   if (node.kind === "article") {
-    // 文章节点：圆环 + 中心点
     return (
       <g>
         <circle cx={x} cy={y} r={12} fill="none" stroke="var(--color-site-ink)" strokeWidth="1.6" />
@@ -62,7 +59,6 @@ function nodeMarkerPath(node: RelationNode) {
   return null;
 }
 
-// 中心标记的外围 9 个点（相对圆心偏移），预计算避免 SSR/CSR 浮点不一致
 const CENTER_DOT_OFFSETS = [
   [10, 0], [7.660444, 6.427876], [1.736482, 9.848078], [-5, 8.660254],
   [-9.396926, 3.420201], [-9.396926, -3.420201], [-5, -8.660254],
@@ -101,7 +97,7 @@ function createAngledPath(source: RelationNode, target: RelationNode, curveDirec
   const firstX = from.x + (to.x - from.x) / 3;
   const firstY = from.y + (to.y - from.y) / 3 + curveDirection;
   const secondX = from.x + (2 * (to.x - from.x)) / 3;
-  const secondY = from.y + (to.y - from.y) / 3 + curveDirection;
+  const secondY = from.y + (2 * (to.y - from.y)) / 3 + curveDirection;
   return `M${from.x},${from.y} L${firstX},${firstY} L${secondX},${secondY} L${to.x},${to.y}`;
 }
 
@@ -148,7 +144,6 @@ function linkKey(link: RelationLink) {
   return `${sourceId}-${targetId}`;
 }
 
-// 卫星节点锚点：围绕中心节点分布的三个位置
 const SATELLITE_ANCHORS = [
   { x: 620, y: 120 },
   { x: 660, y: 250 },
@@ -164,14 +159,15 @@ interface ArticleRelationGraphProps {
 
 export function ArticleRelationGraph({
   currentTitle,
-  currentSlug,
   recommendations,
   className,
 }: ArticleRelationGraphProps) {
+  const router = useRouter();
   const nodePositionRefs = useRef<Map<string, SVGGElement>>(new Map());
   const edgeRefs = useRef<Map<string, SVGPathElement>>(new Map());
   const simRef = useRef<Simulation<RelationNode, RelationLink> | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
 
   const { nodes, links } = useMemo(() => {
     const visible = recommendations.filter((recommendation) => recommendation.slug);
@@ -192,6 +188,7 @@ export function ArticleRelationGraph({
         label: recommendation.title ?? recommendation.slug,
         kind: "article" as NodeKind,
         href: `/blog/${recommendation.slug}`,
+        reason: recommendation.reason,
         level: 1,
         ordinal: index + 1,
         anchor: SATELLITE_ANCHORS[index % SATELLITE_ANCHORS.length],
@@ -261,28 +258,36 @@ export function ArticleRelationGraph({
 
   if (recommendations.length === 0) return null;
 
+  const activeNode = nodes.find((n) => n.id === (hovered || focusedId) && !n.isCurrent);
+
+  const navigateTo = (href?: string) => {
+    if (!href) return;
+    startRouteTransition(href);
+    router.push(href);
+  };
+
   return (
     <section
-      className={className}
+      className={className ? `mt-16 border-t border-[var(--channel-border)] pt-10 ${className}` : "mt-16 border-t border-[var(--channel-border)] pt-10"}
       aria-labelledby="article-relation-graph-title"
     >
-      <div className="mb-7 flex items-center justify-between gap-4">
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-[var(--channel-muted)]">
-            <span className="inline-block h-2 w-2 rounded-full bg-site-orange-500" aria-hidden="true" />
-            Next Reads
-          </p>
-          <h2
-            id="article-relation-graph-title"
-            className="text-2xl font-semibold tracking-normal text-[var(--channel-ink)]"
-          >
-            接下来阅读
-          </h2>
-        </div>
-      </div>
-
       {/* 桌面端：手绘关系图 */}
       <div className="hidden md:block">
+        <div className="mb-7 flex items-center justify-between gap-4">
+          <div>
+            <p className="mb-2 flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.18em] text-[var(--channel-muted)]">
+              <span className="inline-block h-2 w-2 rounded-full bg-site-orange-500" aria-hidden="true" />
+              Next Reads
+            </p>
+            <h2
+              id="article-relation-graph-title"
+              className="font-serif text-2xl font-semibold tracking-normal text-[var(--channel-ink)]"
+            >
+              接下来阅读
+            </h2>
+          </div>
+        </div>
+
         <div className="relative overflow-hidden rounded-lg border border-[var(--channel-border)] bg-[color-mix(in_srgb,var(--channel-card)_48%,transparent)]">
           <svg
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -294,7 +299,8 @@ export function ArticleRelationGraph({
               const key = linkKey(link);
               const sourceId = (link.source as RelationNode).id;
               const targetId = (link.target as RelationNode).id;
-              const isActive = hovered === sourceId || hovered === targetId;
+              const isActive =
+                (hovered || focusedId) === sourceId || (hovered || focusedId) === targetId;
               return (
                 <path
                   key={key}
@@ -305,7 +311,7 @@ export function ArticleRelationGraph({
                   d={createPath(link)}
                   fill="none"
                   stroke={isActive ? "var(--color-site-ink)" : "var(--color-site-stone-600)"}
-                  strokeWidth={1.6}
+                  strokeWidth={isActive ? 2 : 1.6}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeDasharray={link.dashed ? "7 9" : undefined}
@@ -318,12 +324,13 @@ export function ArticleRelationGraph({
               const label = labelOffset(node);
               const initialX = node.anchor?.x ?? node.x ?? 0;
               const initialY = node.anchor?.y ?? node.y ?? 0;
-              const isHovered = hovered === node.id;
+              const isHighlighted = (hovered || focusedId) === node.id;
+              const isFocused = focusedId === node.id;
 
               return (
                 <g
                   key={node.id}
-                  className={`transition-opacity duration-300 ${hovered && !isHovered && !node.isCurrent ? "opacity-35" : ""}`}
+                  className={`transition-opacity duration-300 ${(hovered || focusedId) && !isHighlighted && !node.isCurrent ? "opacity-35" : ""}`}
                 >
                   <g
                     ref={(el) => {
@@ -338,21 +345,30 @@ export function ArticleRelationGraph({
                       <g
                         role="link"
                         tabIndex={0}
-                        aria-label={`阅读推荐：${node.label}`}
-                        onClick={() => {
-                          if (node.href) window.location.href = node.href;
-                        }}
+                        aria-label={`阅读推荐：${node.label}${node.reason ? `。${node.reason}` : ""}`}
+                        onClick={() => navigateTo(node.href)}
                         onKeyDown={(event) => {
-                          if (event.key === "Enter" && node.href) {
-                            window.location.href = node.href;
+                          if ((event.key === "Enter" || event.key === " ") && node.href) {
+                            event.preventDefault();
+                            navigateTo(node.href);
                           }
                         }}
                         onMouseEnter={() => setHovered(node.id)}
                         onMouseLeave={() => setHovered(null)}
-                        onFocus={() => setHovered(node.id)}
-                        onBlur={() => setHovered(null)}
-                        className="cursor-pointer focus:outline-none"
+                        onFocus={() => setFocusedId(node.id)}
+                        onBlur={() => setFocusedId((prev) => (prev === node.id ? null : prev))}
+                        className="cursor-pointer outline-none"
                       >
+                        {isFocused && (
+                          <circle
+                            cx={NODE_SIZE / 2}
+                            cy={NODE_SIZE / 2}
+                            r={18}
+                            fill="none"
+                            stroke="var(--color-site-blue-600)"
+                            strokeWidth="2.5"
+                          />
+                        )}
                         {nodeMarkerPath(node)}
                         <text
                           x={NODE_SIZE / 2}
@@ -390,36 +406,32 @@ export function ArticleRelationGraph({
             })}
           </svg>
 
-          {/* 图例 */}
-          <div className="pointer-events-none absolute bottom-3 left-4 flex items-center gap-3 text-[10px] uppercase tracking-[0.14em] text-[var(--channel-muted)]">
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-site-orange-500" />
-              当前文章
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded-full border border-site-ink" />
-              推荐阅读
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--channel-border)] bg-[color-mix(in_srgb,var(--channel-bg)_75%,transparent)] px-4 py-3 text-xs text-[var(--channel-muted)]">
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rounded-full bg-site-orange-500" />
+                当前文章
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-3 w-3 rounded-full border border-site-ink" />
+                点击或回车进入推荐阅读
+              </span>
+            </div>
+            {activeNode?.reason && (
+              <p className="max-w-md truncate text-site-ink" aria-live="polite">
+                关联理由：{activeNode.reason}
+              </p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* 移动端：列表降级 */}
-      <div className="grid gap-3 md:hidden">
-        {recommendations.map((recommendation) => (
-          <Link
-            key={recommendation.slug}
-            href={`/blog/${recommendation.slug}`}
-            className="group grid min-h-28 rounded-lg border border-[var(--channel-border)] bg-[color-mix(in_srgb,var(--channel-card)_48%,transparent)] p-5 transition-colors hover:bg-[color-mix(in_srgb,var(--channel-card)_68%,transparent)]"
-          >
-            <p className="text-xs font-medium text-[var(--channel-muted)]">
-              Next · {recommendation.title}
-            </p>
-            <h3 className="mt-2 line-clamp-2 text-lg font-semibold leading-snug tracking-normal text-[var(--channel-ink)]">
-              {recommendation.title}
-            </h3>
-          </Link>
-        ))}
+      {/* 移动端：复用完整信息密度的推荐卡片 */}
+      <div className="md:hidden">
+        <ArticleRecommendations
+          recommendations={recommendations}
+          className="mt-0 border-t-0 pt-0"
+        />
       </div>
     </section>
   );

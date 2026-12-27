@@ -26,7 +26,7 @@ export async function generateMetadata({
   if (!volume) return {};
 
   return {
-    title: `${volume.title} | 生活频道 | 大盈若冲`,
+    title: `${volume.title} | 生活频道`,
     description: volume.description,
   };
 }

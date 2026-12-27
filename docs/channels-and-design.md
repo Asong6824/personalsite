@@ -55,7 +55,7 @@
 - 首屏直接提供四个频道入口及文章数量，下方通过「内容地图」展示跨频道的主题脉络，再展示最近 12 篇文章；信息层级仍以快速扫读和直接到达为优先。
 - 内容地图的人工编辑数据集中维护在 `src/data/content-graph.ts`，同时作为文章底部自动推荐的统一关系源；MDX `nextReads` 只承担人工置顶，不重复描述完整关系。
 - 所有可见文章必须进入至少一条阅读脉络。`scripts/validate-content-graph.ts` 在开发、构建和响应式测试前检查 slug、关系端点、重复项、自关联以及 `nextReads` 引用。
-- `src/components/features/BlogKnowledgeMap.tsx` 使用 SVG 与 `d3-force` 计算小规模关系布局。桌面端支持主题筛选、节点选择与关系理由预览；移动端退化为按脉络排列的文章列表。
+- `src/components/features/BlogKnowledgeMap.tsx` 移植自 Umeda 的 Obsidian 风格知识图谱组件，使用 Retina `<canvas>`、`d3-force` 实时力导向布局（`src/lib/knowledge-graph-layout.ts`）与节点下方双碰撞文字裁剪；支持全局/局部图谱切换、脉络筛选、节点拖拽、画布平移缩放、悬停/点击微预览与关联理由跳转、右侧图谱设置抽屉以及移动端底部半屏面板。
 - 页面主体继续保持 Server Component，仅将内容地图隔离为 Client Component。
 
 ---

@@ -2,14 +2,16 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
     ArrowLeft,
     ArrowUpRight,
+    List,
     MoveHorizontal,
     MousePointer2,
+    X,
 } from 'lucide-react';
 import { getCreativeGalleryItems } from '@/data/creative-gallery';
 import {
@@ -100,7 +102,7 @@ function buildCreativeCanvasModel(columns: CreativeCanvasColumn[]): CreativeCanv
             kind: 'column',
             group: column.key,
             title: column.name,
-            eyebrow: 'Column / 专栏',
+            eyebrow: '专栏',
             description: column.description,
             image: visualArticle?.coverImage || column.cover,
             alt: column.name,
@@ -184,7 +186,7 @@ function GridGuides({ columns }: { columns: number }) {
 
 function CardArrow() {
     return (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-current/15 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-current/25 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5">
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </span>
     );
@@ -224,39 +226,46 @@ function CreativeEntryCard({
         'border-site-stone-300 bg-site-stone-100 text-site-neutral-950',
         'border-site-neutral-200 bg-site-stone-50 text-site-neutral-950',
         'border-site-neutral-800 bg-site-neutral-900 text-site-stone-50',
-        'border-site-violet-300 bg-site-violet-200 text-site-violet-900',
-        'border-site-orange-300 bg-site-orange-500 text-site-orange-950',
+        'border-site-violet-300 bg-site-violet-100 text-site-violet-950',
+        'border-site-orange-300 bg-site-orange-200 text-site-orange-950',
         'border-site-lime-300 bg-site-lime-200 text-site-lime-950',
     ];
+    const isLink = Boolean(entry.href);
     const content = (
         <>
             {hasBackgroundImage ? (
-                <Image
-                    src={entry.image}
-                    alt={duplicate ? '' : entry.alt}
-                    fill
-                    priority={placement.column < 8}
-                    className="object-cover transition duration-700 group-hover:scale-[1.035]"
-                    sizes={`${placement.columns * (CELL_WIDTH + CELL_GAP)}px`}
-                />
+                <>
+                    <Image
+                        src={entry.image}
+                        alt={duplicate ? '' : entry.alt}
+                        fill
+                        priority={!duplicate && placement.column < 8}
+                        className={`object-cover transition duration-700 ${isLink ? 'group-hover:scale-[1.035]' : ''}`}
+                        sizes={`${placement.columns * (CELL_WIDTH + CELL_GAP)}px`}
+                    />
+                    <div
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-site-neutral-950/85 via-site-neutral-950/40 to-site-neutral-950/25"
+                        aria-hidden="true"
+                    />
+                </>
             ) : null}
-            <div className={`relative flex h-full flex-col justify-between ${compact ? 'p-5 sm:p-6' : 'p-7 sm:p-8'} ${hasBackgroundImage ? 'text-site-neutral-50 [text-shadow:0_2px_16px_rgba(0,0,0,0.72)]' : ''}`}>
-                <div className="flex items-center justify-between gap-4 font-mono text-[9px] uppercase tracking-[0.22em] opacity-55">
+            <div className={`relative flex h-full flex-col justify-between ${compact ? 'p-5 sm:p-6' : 'p-7 sm:p-8'} ${hasBackgroundImage ? 'text-site-stone-50' : ''}`}>
+                <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.2em] opacity-85">
                     <span className="truncate">{entry.eyebrow}</span>
-                    <span className="shrink-0">{entry.date?.slice(0, 4) || (entry.kind === 'gallery' ? 'Object' : 'Index')}</span>
+                    <span className="shrink-0">{entry.date?.slice(0, 4) || (entry.kind === 'gallery' ? '实验品' : '专栏')}</span>
                 </div>
                 <div className="flex items-end justify-between gap-5">
                     <div className="min-w-0">
-                        <h2 className={`${titleSize} line-clamp-3 font-semibold leading-[1.02] tracking-[-0.035em]`}>
+                        <h2 className={`${titleSize} line-clamp-3 font-semibold leading-[1.06] tracking-[-0.03em]`}>
                             {entry.title}
                         </h2>
                         {!compact && entry.description ? (
-                            <p className="mt-3 line-clamp-2 max-w-lg text-sm leading-5 opacity-65">{entry.description}</p>
+                            <p className="mt-3 line-clamp-2 max-w-lg text-sm leading-5 opacity-85">{entry.description}</p>
                         ) : null}
                     </div>
-                    {entry.href ? <CardArrow /> : (
-                        <span className="shrink-0 rounded-full border border-current/20 px-3 py-1.5 font-mono text-[8px] uppercase tracking-[0.18em] opacity-65">
-                            Material
+                    {isLink ? <CardArrow /> : (
+                        <span className="shrink-0 rounded-full border border-current/30 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] opacity-85">
+                            展品
                         </span>
                     )}
                 </div>
@@ -264,7 +273,7 @@ function CreativeEntryCard({
         </>
     );
 
-    const className = `group relative z-10 overflow-hidden rounded-[30px] border shadow-[0_18px_50px_rgba(30,30,30,0.09)] transition-transform duration-500 hover:-translate-y-1 ${variantClasses[variant]}`;
+    const baseCardClass = `relative z-10 overflow-hidden rounded-[26px] border shadow-[0_14px_38px_rgba(20,20,19,0.08)] ${variantClasses[variant]}`;
 
     if (entry.href) {
         return (
@@ -272,7 +281,7 @@ function CreativeEntryCard({
                 href={entry.href}
                 tabIndex={duplicate ? -1 : undefined}
                 style={placementStyle(placement)}
-                className={className}
+                className={`group transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-violet-600 focus-visible:ring-offset-2 ${baseCardClass}`}
             >
                 {content}
             </Link>
@@ -282,7 +291,7 @@ function CreativeEntryCard({
     return (
         <article
             style={placementStyle(placement)}
-            className={className}
+            className={baseCardClass}
         >
             {content}
         </article>
@@ -297,11 +306,11 @@ function UnitWidget({
     index: number;
 }) {
     const variant = creativeEntryVariant(placement.id);
-    const baseClass = 'relative z-10 flex items-center justify-center overflow-hidden rounded-[26px] border shadow-[0_12px_34px_rgba(30,30,30,0.07)]';
+    const baseClass = 'relative z-10 flex items-center justify-center overflow-hidden rounded-[24px] border shadow-[0_10px_28px_rgba(20,20,19,0.06)]';
     const content = [
         <span key="dot" className="h-12 w-12 rounded-full bg-site-orange-500" />,
-        <div key="index" className="text-center font-mono text-site-neutral-500">
-            <span className="block text-[9px] uppercase tracking-[0.2em]">Index</span>
+        <div key="index" className="text-center font-mono text-site-stone-600">
+            <span className="block text-[10px] uppercase tracking-[0.2em]">No.</span>
             <span className="mt-1 block text-2xl text-site-neutral-950">{String(index + 1).padStart(2, '0')}</span>
         </div>,
         <div key="cross" className="relative h-14 w-14 text-site-violet-600" aria-hidden="true">
@@ -309,7 +318,10 @@ function UnitWidget({
             <span className="absolute left-0 top-1/2 h-px w-full bg-current" />
             <span className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-current bg-site-canvas" />
         </div>,
-        <ArrowUpRight key="arrow" className="h-10 w-10 text-site-neutral-700" strokeWidth={1.25} aria-hidden="true" />,
+        <div key="rings" className="relative h-12 w-12 text-site-lime-700" aria-hidden="true">
+            <span className="absolute inset-0 rounded-full border border-current" />
+            <span className="absolute inset-3 rounded-full border border-current" />
+        </div>,
         <div key="palette" className="grid grid-cols-2 gap-2" aria-hidden="true">
             <span className="h-5 w-5 rounded-full bg-site-orange-500" />
             <span className="h-5 w-5 rounded-full bg-site-violet-600" />
@@ -317,9 +329,9 @@ function UnitWidget({
             <span className="h-5 w-5 rounded-full bg-site-neutral-900" />
         </div>,
         <div key="signal" className="w-20 space-y-2" aria-hidden="true">
-            <span className="block h-1 w-8 rounded-full bg-site-violet-600" />
-            <span className="block h-1 w-16 rounded-full bg-site-violet-600" />
-            <span className="block h-1 w-11 rounded-full bg-site-violet-600" />
+            <span className="block h-1 w-8 rounded-full bg-site-violet-400" />
+            <span className="block h-1 w-16 rounded-full bg-site-violet-400" />
+            <span className="block h-1 w-11 rounded-full bg-site-violet-400" />
         </div>,
     ][variant];
     const variantClass = [
@@ -361,22 +373,22 @@ function CreativeArtboard({ model, duplicate, cycleRef }: CreativeArtboardProps)
                 style={placementStyle(model.layout.byId.intro)}
                 className="relative z-10 flex max-w-[720px] flex-col justify-center px-8 sm:px-12"
             >
-                <div className="mb-5 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.28em] text-site-neutral-500">
+                <div className="mb-5 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.24em] text-site-stone-600">
                     <span>Creative channel</span>
-                    <span className="h-px w-10 bg-site-neutral-400" />
+                    <span className="h-px w-10 bg-site-stone-400" />
                     <span>Infinite index</span>
                 </div>
-                <h1 className="max-w-[680px] text-4xl font-semibold leading-[0.98] tracking-[-0.055em] text-site-neutral-950 sm:text-5xl lg:text-6xl">
+                <h1 className="max-w-[680px] text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-site-neutral-950 sm:text-5xl lg:text-6xl">
                     <span className="block">把想法，排成一张</span>
-                    <span className="whitespace-nowrap text-site-violet-600">不断延伸</span>的画布。
+                    <span className="whitespace-nowrap text-site-violet-700">不断延伸</span>的画布。
                 </h1>
-                <p className="mt-6 max-w-lg text-sm leading-6 text-site-neutral-600 sm:text-base">
-                    专栏、文章与视觉实验不再按等级占位。滚动或拖拽，在完整而错落的秩序里继续探索。
+                <p className="mt-5 max-w-lg text-sm leading-6 text-site-stone-700 sm:text-base">
+                    专栏、文章与视觉实验共同落在这张无限网格上。滚动、拖拽或使用方向键继续探索。
                 </p>
                 <Link
                     href="/blog"
                     tabIndex={tabIndex}
-                    className="mt-7 inline-flex w-fit items-center gap-2 text-xs font-medium text-site-neutral-500 transition-colors hover:text-site-neutral-950"
+                    className="mt-6 inline-flex w-fit items-center gap-2 text-xs font-medium text-site-stone-600 transition-colors hover:text-site-neutral-950 focus-visible:outline-none focus-visible:underline"
                 >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     返回博客索引
@@ -401,15 +413,28 @@ function CreativeArtboard({ model, duplicate, cycleRef }: CreativeArtboardProps)
 
 /*
  * The repeated artboards below are translated as one track. The middle copy
- * is measured at runtime, so adding content only changes the cycle width and
- * never the infinite-wrap behavior.
+ * (copyIndex === 1) is the primary accessible artboard and is measured at runtime.
  */
 export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps) {
     const viewportRef = useRef<HTMLDivElement>(null);
     const trackRef = useRef<HTMLDivElement>(null);
     const cycleRef = useRef<HTMLDivElement>(null);
+    const indexButtonRef = useRef<HTMLButtonElement>(null);
+    const [indexOpen, setIndexOpen] = useState(false);
     const copies = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
     const model = useMemo(() => buildCreativeCanvasModel(columns), [columns]);
+
+    useEffect(() => {
+        if (!indexOpen) return;
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setIndexOpen(false);
+                indexButtonRef.current?.focus();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [indexOpen]);
 
     useLayoutEffect(() => {
         const viewport = viewportRef.current;
@@ -427,6 +452,7 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
         let movementTween: gsap.core.Tween | null = null;
         let observer: ReturnType<typeof ScrollTrigger.observe> | null = null;
         let handleKeyDown: ((event: KeyboardEvent) => void) | null = null;
+        let handleFocusIn: ((event: FocusEvent) => void) | null = null;
         let resetPosition: (() => void) | null = null;
 
         const context = gsap.context(() => {
@@ -444,13 +470,13 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
                 ScrollTrigger.refresh();
             };
 
-            const moveBy = (distance: number, dragging = false) => {
-                const limitedDistance = gsap.utils.clamp(-240, 240, distance);
-                targetX += limitedDistance;
+            const moveBy = (distance: number, dragging = false, clampDistance = true) => {
+                const delta = clampDistance ? gsap.utils.clamp(-240, 240, distance) : distance;
+                targetX += delta;
                 movementTween?.kill();
                 movementTween = gsap.to(position, {
                     x: targetX,
-                    duration: reduceMotion ? 0 : dragging ? 0.24 : 0.72,
+                    duration: reduceMotion ? 0 : dragging ? 0.24 : 0.65,
                     ease: dragging ? 'power2.out' : 'power3.out',
                     overwrite: true,
                     onUpdate: render,
@@ -487,15 +513,31 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
             handleKeyDown = (event: KeyboardEvent) => {
                 if (event.key === 'ArrowRight' || event.key === 'PageDown') {
                     event.preventDefault();
-                    moveBy(-Math.min(window.innerWidth * 0.42, 560));
+                    moveBy(-Math.min(window.innerWidth * 0.42, 560), false, false);
                 }
                 if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
                     event.preventDefault();
-                    moveBy(Math.min(window.innerWidth * 0.42, 560));
+                    moveBy(Math.min(window.innerWidth * 0.42, 560), false, false);
+                }
+            };
+
+            handleFocusIn = (event: FocusEvent) => {
+                const focused = event.target;
+                if (!(focused instanceof HTMLElement) || !cycle.contains(focused)) {
+                    return;
+                }
+                const rect = focused.getBoundingClientRect();
+                const viewportRect = viewport.getBoundingClientRect();
+                const padding = 64;
+                if (rect.left < viewportRect.left + padding || rect.right > viewportRect.right - padding) {
+                    const targetCenter = viewportRect.left + viewportRect.width / 2;
+                    const elementCenter = rect.left + rect.width / 2;
+                    moveBy(targetCenter - elementCenter, false, false);
                 }
             };
 
             viewport.addEventListener('keydown', handleKeyDown);
+            viewport.addEventListener('focusin', handleFocusIn);
             window.addEventListener('resize', resetPosition);
         }, viewport);
 
@@ -505,6 +547,9 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
             if (handleKeyDown) {
                 viewport.removeEventListener('keydown', handleKeyDown);
             }
+            if (handleFocusIn) {
+                viewport.removeEventListener('focusin', handleFocusIn);
+            }
             if (resetPosition) {
                 window.removeEventListener('resize', resetPosition);
             }
@@ -513,34 +558,47 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
     }, []);
 
     return (
-        <div
-            ref={viewportRef}
-            tabIndex={0}
-            role="region"
-            aria-roledescription="无限横向创意画布"
-            aria-label="创意频道。上下滚动、左右拖拽或使用方向键浏览。"
-            className="relative h-svh w-full touch-none cursor-grab overflow-hidden overscroll-none bg-site-canvas text-site-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-site-violet-600 active:cursor-grabbing"
-        >
+        <div className="relative h-svh w-full overflow-hidden bg-site-canvas text-site-neutral-950">
             <div
-                ref={trackRef}
-                className="absolute inset-y-0 left-0 flex w-max will-change-transform"
+                ref={viewportRef}
+                tabIndex={0}
+                role="region"
+                aria-roledescription="无限横向创意画布"
+                aria-label="创意频道。上下滚动、左右拖拽或使用方向键浏览。"
+                className="relative h-full w-full touch-none cursor-grab overflow-hidden overscroll-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-site-violet-600 active:cursor-grabbing"
             >
-                {copies.map((copyIndex) => (
-                    <CreativeArtboard
-                        key={copyIndex}
-                        model={model}
-                        duplicate={copyIndex !== 2}
-                        cycleRef={copyIndex === 1 ? cycleRef : undefined}
-                    />
-                ))}
+                <div
+                    ref={trackRef}
+                    className="absolute inset-y-0 left-0 flex w-max"
+                >
+                    {copies.map((copyIndex) => (
+                        <CreativeArtboard
+                            key={copyIndex}
+                            model={model}
+                            duplicate={copyIndex !== 1}
+                            cycleRef={copyIndex === 1 ? cycleRef : undefined}
+                        />
+                    ))}
+                </div>
             </div>
 
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between bg-gradient-to-t from-site-canvas via-site-canvas/75 to-transparent px-5 pb-5 pt-14 sm:px-8 sm:pb-7">
-                <div className="flex items-center gap-2 rounded-full border border-site-neutral-300/80 bg-site-stone-50/85 px-4 py-2 text-[10px] font-medium uppercase tracking-[0.18em] text-site-neutral-600 shadow-sm backdrop-blur-sm">
-                    <MousePointer2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    滚动浏览
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-between gap-4 bg-gradient-to-t from-site-canvas via-site-canvas/80 to-transparent px-5 pb-5 pt-14 sm:px-8 sm:pb-7">
+                <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 rounded-full border border-site-stone-300 bg-site-stone-50/90 px-4 py-2 text-xs font-medium text-site-stone-700 shadow-sm backdrop-blur-sm">
+                        <MousePointer2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        滚轮 / 拖拽浏览
+                    </div>
+                    <button
+                        ref={indexButtonRef}
+                        type="button"
+                        onClick={() => setIndexOpen(true)}
+                        className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full border border-site-ink/20 bg-site-canvas/95 px-4 py-2 text-xs font-medium text-site-ink shadow-sm transition-colors hover:bg-site-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-violet-600"
+                    >
+                        <List className="h-3.5 w-3.5" aria-hidden="true" />
+                        全部内容目录
+                    </button>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.2em] text-site-neutral-500">
+                <div className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-site-stone-600 sm:flex">
                     <MoveHorizontal className="h-4 w-4" aria-hidden="true" />
                     Drag · Wheel · Arrow keys
                 </div>
@@ -548,6 +606,79 @@ export function CreativeInfiniteCanvas({ columns }: CreativeInfiniteCanvasProps)
 
             <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-12 bg-gradient-to-r from-site-canvas to-transparent sm:w-20" />
             <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-12 bg-gradient-to-l from-site-canvas to-transparent sm:w-20" />
+
+            {indexOpen && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="创意频道全部内容目录"
+                    className="fixed inset-0 z-50 flex justify-end bg-site-neutral-950/35 backdrop-blur-xs"
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setIndexOpen(false);
+                            indexButtonRef.current?.focus();
+                        }
+                    }}
+                >
+                    <div className="flex h-full w-full max-w-md flex-col border-l border-site-stone-300 bg-site-canvas text-site-ink shadow-2xl">
+                        <div className="flex items-center justify-between border-b border-site-ink/15 px-6 py-5">
+                            <div>
+                                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-site-stone-600">
+                                    Creative Index
+                                </p>
+                                <h2 className="mt-1 font-serif text-xl font-semibold">创意频道全部内容</h2>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIndexOpen(false);
+                                    indexButtonRef.current?.focus();
+                                }}
+                                aria-label="关闭目录"
+                                className="inline-flex h-11 w-11 items-center justify-center border border-site-ink/20 text-site-ink transition-colors hover:bg-site-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-violet-600"
+                            >
+                                <X className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto px-6 py-6">
+                            <div className="space-y-8">
+                                {columns.map((column) => (
+                                    <div key={column.key}>
+                                        <div className="flex items-baseline justify-between border-b border-site-ink/15 pb-2">
+                                            <Link
+                                                href={`/blog/creative/${column.key}`}
+                                                onClick={() => setIndexOpen(false)}
+                                                className="font-serif text-lg font-semibold text-site-violet-700 hover:underline"
+                                            >
+                                                {column.name}
+                                            </Link>
+                                            <span className="font-mono text-xs text-site-stone-600">
+                                                {column.articles.length} 篇
+                                            </span>
+                                        </div>
+                                        <ul className="mt-3 space-y-2.5">
+                                            {column.articles.map((article) => (
+                                                <li key={article.slug}>
+                                                    <Link
+                                                        href={`/blog/${article.slug}`}
+                                                        onClick={() => setIndexOpen(false)}
+                                                        className="group flex items-baseline justify-between gap-4 py-1 text-sm text-site-ink hover:text-site-violet-700"
+                                                    >
+                                                        <span className="line-clamp-1">{article.title}</span>
+                                                        <time dateTime={article.date} className="shrink-0 font-mono text-xs text-site-stone-600">
+                                                            {article.date.slice(0, 10)}
+                                                        </time>
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

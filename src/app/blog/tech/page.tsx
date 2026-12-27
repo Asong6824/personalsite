@@ -4,8 +4,8 @@ import { CHANNELS_CONFIG } from '@/lib/channels';
 import TechChannelLayout from '@/components/features/TechChannelLayout';
 
 export const metadata = {
-    title: '技术频道 | 阿松的个人网站',
-    description: '技术分享与学习笔记，包含Go语言、通用技术等专栏内容。',
+    title: '技术频道',
+    description: '技术分享与学习笔记，包含 Go 语言、AI 工程、知识管理与通用技术专栏。',
 };
 
 export default async function TechChannelPage() {

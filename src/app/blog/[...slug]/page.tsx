@@ -1,9 +1,8 @@
-
 import Link from 'next/link';
-import Image from 'next/image'; // 用于显示封面图
-import { notFound } from 'next/navigation'; // 用于返回 404
-import { format, parseISO } from 'date-fns'; // 用于格式化日期
-import { zhCN } from 'date-fns/locale'; // 中文日期格式
+import Image from 'next/image';
+import { notFound } from 'next/navigation';
+import { format, parseISO } from 'date-fns';
+import { zhCN } from 'date-fns/locale';
 import { BookOpen, CalendarDays, Clock3, Map, Newspaper, UserRound } from 'lucide-react';
 
 import {
@@ -12,12 +11,15 @@ import {
     fetchPostData,
 } from '@/lib/blog-source';
 import { CHANNELS_CONFIG } from '@/lib/channels';
-import { MDXRemote } from 'next-mdx-remote/rsc'; // 用于 App Router (RSC)渲染 MDX
-import { TableOfContents } from '@/components/ui/TableOfContents';
+import { MDXRemote } from 'next-mdx-remote/rsc';
+import { MobileTableOfContents, TableOfContents } from '@/components/ui/TableOfContents';
 import StructuredData from '@/components/StructuredData';
 import { ArticleInfoItem } from '@/components/article/ArticleInfoItem';
 import { ArticleRelationGraph } from '@/components/article/ArticleRelationGraph';
-import { getArticleChannelStyle } from '@/components/article/article-channel-styles';
+import {
+    ARTICLE_PROSE_BASE_CLASSNAME,
+    getArticleChannelStyle,
+} from '@/components/article/article-channel-styles';
 import { createArticleMdxComponents } from '@/components/article/mdx-components';
 import { articleMdxOptions } from '@/lib/article/mdx-options';
 import { generateArticleStructuredData } from '@/lib/seo-utils';
@@ -27,23 +29,19 @@ import {
     getArticleMediaType,
 } from '@/lib/article/rendering';
 
-// Allow newly published articles from Umeda to render on-demand via ISR without full rebuild
 export const dynamicParams = true;
 
-// 1. (必需) 为动态路由生成静态参数 (SSG)
-// 这个函数告诉 Next.js 在构建时要为哪些 slug 生成静态页面
 export async function generateStaticParams() {
     const paths = await fetchAllPostSlugs();
     return paths;
 }
 
-// 2. 生成页面元数据
 export async function generateMetadata({ params }) {
     const { slug } = await params;
     const postData = await fetchPostData(slug.join('/'));
     if (!postData) {
         return {
-            title: 'Post Not Found',
+            title: '文章未找到',
         };
     }
     return {
@@ -57,7 +55,6 @@ export async function generateMetadata({ params }) {
     };
 }
 
-// 3. 页面组件
 export default async function PostPage({ params }) {
     const { slug } = await params;
     const postData = await fetchPostData(slug.join('/'));
@@ -110,6 +107,11 @@ export default async function PostPage({ params }) {
         ? (await import('@/components/article/mdx-client-components')).SketchyRAGOverview
         : null;
 
+    const columnHref =
+        frontmatter.channel && frontmatter.column && columnConfig
+            ? `/blog/${frontmatter.channel}/${frontmatter.column}`
+            : null;
+
     return (
         <div
             className={`min-h-screen ${currentStyle.containerBg}`}
@@ -132,65 +134,77 @@ export default async function PostPage({ params }) {
                 </div>
             )}
             <div className="pt-20">
-                <div className="flex h-16 w-full items-center px-8 sm:px-10 lg:px-16 xl:px-24">
-                    <div className={`flex flex-wrap items-center gap-x-2 gap-y-2 text-sm md:text-base ${currentStyle.headerMeta}`}>
-                        <Link href="/blog" className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]">博客</Link>
+                <nav
+                    aria-label="面包屑导航"
+                    className="flex min-h-14 w-full items-center px-6 sm:px-10 lg:px-16 xl:px-24"
+                >
+                    <ol className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm md:text-base ${currentStyle.headerMeta}`}>
+                        <li>
+                            <Link href="/blog" className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]">
+                                博客
+                            </Link>
+                        </li>
                         {channelConfig && (
                             <>
-                                <span>/</span>
-                                <Link
-                                    href={`/blog/${frontmatter.channel}`}
-                                    className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]"
-                                >
-                                    {channelConfig.name}
-                                </Link>
+                                <li aria-hidden="true">/</li>
+                                <li>
+                                    <Link
+                                        href={`/blog/${frontmatter.channel}`}
+                                        className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]"
+                                    >
+                                        {channelConfig.name}
+                                    </Link>
+                                </li>
                             </>
                         )}
                         {columnConfig && (
                             <>
-                                <span>/</span>
-                                <Link
-                                    href={`/blog/${frontmatter.channel}/${frontmatter.column}`}
-                                    className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]"
-                                >
-                                    {columnConfig.name}
-                                </Link>
+                                <li aria-hidden="true">/</li>
+                                <li>
+                                    <Link
+                                        href={`/blog/${frontmatter.channel}/${frontmatter.column}`}
+                                        className="font-medium text-[var(--channel-ink)] hover:text-[var(--channel-muted)]"
+                                    >
+                                        {columnConfig.name}
+                                    </Link>
+                                </li>
                             </>
                         )}
-                    </div>
-                </div>
+                    </ol>
+                </nav>
             </div>
 
-            <div className="mx-auto w-[calc(100vw-2.5rem)] pb-10 pt-12 md:pb-14 md:pt-[9vh] xl:w-[75vw]">
-                <div className="mx-auto article-container space-y-20 md:space-y-24 xl:space-y-[12vh]">
+            <div className="mx-auto w-[calc(100vw-2.5rem)] pb-14 pt-8 md:pb-16 md:pt-[8vh] xl:w-[75vw]">
+                <div className="article-container mx-auto space-y-16 md:space-y-24 xl:space-y-[12vh]">
                     <section className="xl:min-h-[39vh]">
-                        <header className="grid items-start gap-12 xl:grid-cols-12 xl:gap-x-[2.2%]">
+                        <header className="grid items-start gap-10 xl:grid-cols-12 xl:gap-x-[2.2%]">
                             <div className="xl:col-span-8 xl:col-start-2">
-                                <h1 className={`text-[clamp(3rem,6.4vw,5.6rem)] font-bold mb-0 leading-[0.98] break-words tracking-normal ${currentStyle.headerTitle}`}>
+                                <h1 className={`mb-0 break-words text-[clamp(1.875rem,5vw,4.5rem)] font-bold leading-[1.12] tracking-[-0.02em] md:leading-[1.04] ${currentStyle.headerTitle}`}>
                                     {frontmatter.title}
                                 </h1>
                                 {frontmatter.excerpt && (
-                                    <p className={`mt-8 max-w-[46rem] text-xl leading-9 md:text-2xl md:leading-10 ${currentStyle.headerMeta}`}>
+                                    <p className={`mt-6 max-w-[46rem] text-lg leading-8 md:mt-8 md:text-2xl md:leading-10 ${currentStyle.headerMeta}`}>
                                         {frontmatter.excerpt}
                                     </p>
                                 )}
                                 {frontmatter.tags && frontmatter.tags.length > 0 && (
                                     <div className="mt-6 flex flex-wrap gap-2">
-                                        {frontmatter.tags.map(tag => (
-                                            <span
+                                        {frontmatter.tags.map((tag: string) => (
+                                            <Link
                                                 key={tag}
-                                                className={`text-xs px-2.5 py-1 rounded-md cursor-default ${currentStyle.tagBg}`}
+                                                href={`/blog?tag=${encodeURIComponent(tag)}`}
+                                                className={`rounded-md px-2.5 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 ${currentStyle.tagBg}`}
                                             >
                                                 #{tag}
-                                            </span>
+                                            </Link>
                                         ))}
                                     </div>
                                 )}
                             </div>
 
-                            <aside className="grid gap-4 text-left xl:col-span-2 xl:col-start-10 xl:self-end">
+                            <aside className="grid grid-cols-2 gap-4 text-left sm:grid-cols-3 xl:col-span-2 xl:col-start-10 xl:grid-cols-1 xl:self-end">
                                 <ArticleInfoItem icon={BookOpen} label="专栏" value={columnConfig?.name || frontmatter.column} />
-                                <ArticleInfoItem icon={UserRound} label="作者" value={frontmatter.author || '佚名'} />
+                                <ArticleInfoItem icon={UserRound} label="作者" value={frontmatter.author || '阿松'} />
                                 <ArticleInfoItem icon={CalendarDays} label="发布" value={formattedDate} />
                                 <ArticleInfoItem icon={Clock3} label="阅读时间" value={`${readingMinutes} 分钟`} />
                                 {mediaType && (
@@ -239,24 +253,9 @@ export default async function PostPage({ params }) {
 
                     <div className="xl:grid xl:grid-cols-12 xl:gap-x-[2.2%]">
                         <article className="mx-auto w-full min-w-0 xl:col-span-8 xl:col-start-2 xl:mx-0">
-                            <div
-                                className={`prose article-reading-prose dark:prose-invert max-w-none
-            ${currentStyle.prose}
+                            <MobileTableOfContents />
 
-            [&_:not(pre)>code]:text-site-pink-600 dark:[&_:not(pre)>code]:text-site-pink-400
-            [&_:not(pre)>code]:bg-site-neutral-200/50 dark:[&_:not(pre)>code]:bg-site-neutral-800/50
-            [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:rounded-md
-            [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-sm
-            [&_:not(pre)>code]:before:content-none [&_:not(pre)>code]:after:content-none
-
-            prose-pre:bg-[var(--channel-card)] dark:prose-pre:bg-[var(--channel-card)]
-            prose-pre:text-[var(--channel-ink)]
-            prose-pre:rounded-xl 
-            prose-pre:shadow-[inset_2px_2px_6px_rgba(0,0,0,0.05),inset_-1px_-1px_2px_rgba(255,255,255,0.5)] 
-            prose-pre:border prose-pre:border-[var(--channel-card-hover)]
-            prose-pre:p-4
-            prose-pre:my-6`}
-                            >
+                            <div className={`${ARTICLE_PROSE_BASE_CLASSNAME} ${currentStyle.prose}`}>
                                 <MDXRemote
                                     source={content}
                                     components={mdxComponents}
@@ -265,20 +264,33 @@ export default async function PostPage({ params }) {
                             </div>
 
                             <ArticleRelationGraph
-                    currentTitle={frontmatter.title}
-                    currentSlug={articleSlug}
-                    recommendations={recommendations}
-                  />
+                                currentTitle={frontmatter.title}
+                                currentSlug={articleSlug}
+                                recommendations={recommendations}
+                            />
 
-                            <div className="mt-14 pt-8 border-t border-[var(--channel-card-hover)] text-center">
-                                <Link href="/blog" className={`font-medium ${isFinanceChannel ? 'text-site-lime-700 hover:text-site-neutral-900' : isTechChannel || isLifeChannel ? 'text-[var(--channel-ink)] hover:text-[var(--channel-muted)]' : 'text-site-blue-600 hover:text-site-blue-500'}`}>
-                                    &larr; 返回博客列表
+                            <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--channel-card-hover)] pt-8 text-sm">
+                                {columnHref && columnConfig ? (
+                                    <Link
+                                        href={columnHref}
+                                        className={`inline-flex min-h-11 items-center font-medium ${isFinanceChannel ? 'text-site-lime-700 hover:text-site-neutral-900' : 'text-[var(--channel-ink)] hover:text-[var(--channel-muted)]'}`}
+                                    >
+                                        &larr; 返回「{columnConfig.name}」专栏
+                                    </Link>
+                                ) : (
+                                    <span />
+                                )}
+                                <Link
+                                    href="/blog"
+                                    className="inline-flex min-h-11 items-center font-medium text-[var(--channel-muted)] transition-colors hover:text-[var(--channel-ink)]"
+                                >
+                                    浏览全部文章 &rarr;
                                 </Link>
                             </div>
                         </article>
 
                         <aside className="relative hidden xl:col-span-2 xl:col-start-11 xl:block">
-                            <div className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto space-y-4 pr-2">
+                            <div className="sticky top-28 max-h-[calc(100svh-8rem)] space-y-4 overflow-y-auto pr-2">
                                 <TableOfContents />
                             </div>
                         </aside>

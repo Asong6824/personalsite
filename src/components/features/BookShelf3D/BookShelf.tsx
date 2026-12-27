@@ -19,18 +19,24 @@ interface BookShelfProps {
 }
 
 export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
-  const items = useMemo<DisplayBook[]>(() => books.map((book, index) => ({
-    ...book,
-    volume: book.author || `Vol. ${index + 1}`,
-  })), [books]);
-  const containerRef = useRef<HTMLElement>(null);
+  const items = useMemo<DisplayBook[]>(
+    () =>
+      books.map((book, index) => ({
+        ...book,
+        volume: book.author || `Vol. ${index + 1}`,
+      })),
+    [books],
+  );
+  const containerRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const openTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const initialActiveIndex = Math.round((items.length - 1) / 2);
   const [activeIndex, setActiveIndex] = useState(initialActiveIndex);
-  const [openedBook, setOpenedBook] = useState<typeof items[0] | null>(null);
+  const [openedBook, setOpenedBook] = useState<DisplayBook | null>(null);
   const activeIndexRef = useRef<number>(initialActiveIndex);
   const targetIndexRef = useRef<number>(initialActiveIndex);
+  const wakeTickerRef = useRef<(() => void) | null>(null);
   const textContainerRef = useRef<HTMLDivElement>(null);
   const activeBook = items[activeIndex];
   const activeBookHref = getBookshelfOpenHref(activeBook);
@@ -40,41 +46,85 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
       0,
       Math.min(items.length - 1, Math.round(targetIndexRef.current) + direction),
     );
+    wakeTickerRef.current?.();
   };
 
   useEffect(() => {
-    // --- DIAGONAL ISOMETRIC-STYLE MATH DEFINITIONS ---
-    const SPACING_X = 62; 
-    const SPACING_Y = -17; 
-    
-    // Static angles: Removed X rotation (pitch) so the books remain standing 
-    const STATIC_ROT_Y = -38; 
-    const STATIC_ROT_X = 0; 
-    
-    // Interaction constraints
-    const PUSH_SLOTS = 2.2;  
-    const PUSH_RADIUS = 3.5; 
+    const SPACING_X = 62;
+    const SPACING_Y = -17;
+    const STATIC_ROT_Y = -38;
+    const STATIC_ROT_X = 0;
+    const PUSH_SLOTS = 2.2;
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let mouseX = window.innerWidth / 2;
     let mouseY = window.innerHeight / 2;
     let isHovered = false;
+    let isTouchDragging = false;
+    let touchStartX = 0;
+    let touchStartTarget = targetIndexRef.current;
     let lockedTargetIndex = targetIndexRef.current;
     let smoothTargetIndex = lockedTargetIndex;
-    let smoothHover = 0; 
-    let lastActiveIndex = -1; 
+    let smoothHover = reduceMotion ? 1 : 0;
+    let lastActiveIndex = -1;
     let isInView = true;
-    
-    // Low-pass filter array for each individual book's "pop out" state
+    let tickerActive = false;
+
     const cardFocusArray = new Float32Array(items.length).fill(0);
+
+    const startTicker = () => {
+      if (!tickerActive) {
+        tickerActive = true;
+        gsap.ticker.add(updateCoverflow);
+      }
+    };
+
+    const stopTicker = () => {
+      if (tickerActive) {
+        tickerActive = false;
+        gsap.ticker.remove(updateCoverflow);
+      }
+    };
+
+    wakeTickerRef.current = startTicker;
 
     const onMouseMove = (e: MouseEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
       isHovered = true;
+      startTicker();
     };
 
     const onMouseLeave = () => {
       isHovered = false;
+      startTicker();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return;
+      isTouchDragging = true;
+      touchStartX = e.clientX;
+      touchStartTarget = targetIndexRef.current;
+      startTicker();
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isTouchDragging || e.pointerType === 'mouse') return;
+      const dx = e.clientX - touchStartX;
+      const next = Math.max(0, Math.min(items.length - 1, touchStartTarget - dx / 110));
+      targetIndexRef.current = next;
+      startTicker();
+    };
+
+    const onPointerEnd = () => {
+      if (!isTouchDragging) return;
+      isTouchDragging = false;
+      targetIndexRef.current = Math.round(targetIndexRef.current);
+      startTicker();
+    };
+
+    const onResize = () => {
+      startTicker();
     };
 
     const container = containerRef.current;
@@ -82,29 +132,42 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
       container.addEventListener('mousemove', onMouseMove);
       container.addEventListener('mouseleave', onMouseLeave);
       container.addEventListener('mouseenter', onMouseMove);
+      container.addEventListener('pointerdown', onPointerDown);
+      container.addEventListener('pointermove', onPointerMove);
+      container.addEventListener('pointerup', onPointerEnd);
+      container.addEventListener('pointercancel', onPointerEnd);
     }
+    window.addEventListener('resize', onResize);
 
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      isInView = entry.isIntersecting;
-    }, { rootMargin: '200px 0px' });
+    const intersectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        isInView = entry.isIntersecting;
+        if (isInView) startTicker();
+        else stopTicker();
+      },
+      { rootMargin: '200px 0px' },
+    );
 
     if (container) {
       intersectionObserver.observe(container);
     }
 
     const updateCoverflow = () => {
-      if (!isInView) return;
+      if (!isInView) {
+        stopTicker();
+        return;
+      }
 
       const numItems = items.length;
       const screenW = window.innerWidth;
       const screenH = window.innerHeight;
+      const isMouseInSliderZone = isHovered && mouseY < screenH * 0.62;
 
-      // 1) Calculate mapping of MouseX -> Array Index
-      const isMouseInSliderZone = isHovered && (mouseY < screenH * 0.62);
-      
-      if (isMouseInSliderZone) {
+      if (isTouchDragging) {
+        lockedTargetIndex = targetIndexRef.current;
+      } else if (isMouseInSliderZone) {
         const padding = Math.min(250, screenW * 0.15);
-        const workArea = screenW - padding * 2;
+        const workArea = Math.max(1, screenW - padding * 2);
         const clampedX = Math.max(0, Math.min(workArea, mouseX - padding));
         const progress = clampedX / workArea;
         lockedTargetIndex = progress * (numItems - 1);
@@ -114,232 +177,259 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
         targetIndexRef.current = lockedTargetIndex;
       }
 
-      smoothTargetIndex += (lockedTargetIndex - smoothTargetIndex) * 0.08;
-      smoothHover += (1 - smoothHover) * 0.06;
+      if (reduceMotion) {
+        smoothTargetIndex = lockedTargetIndex;
+        smoothHover = 1;
+      } else {
+        smoothTargetIndex += (lockedTargetIndex - smoothTargetIndex) * 0.08;
+        smoothHover += (1 - smoothHover) * 0.06;
+      }
 
-      const trackOffX = screenW / 2 - (smoothTargetIndex * SPACING_X);
-      // Reserve the lower part of the viewport for metadata, even for long titles.
+      const trackOffX = screenW / 2 - smoothTargetIndex * SPACING_X;
       const trackCenterY = screenH * (screenW < 768 ? 0.27 : 0.28);
-      const trackOffY = trackCenterY - (smoothTargetIndex * SPACING_Y);
+      const trackOffY = trackCenterY - smoothTargetIndex * SPACING_Y;
 
       const activeIdx = Math.round(smoothTargetIndex);
-      
-      if (activeIdx >= 0 && activeIdx < numItems) {
-         if (activeIdx !== lastActiveIndex) {
-           lastActiveIndex = activeIdx;
-           activeIndexRef.current = activeIdx;
-           setActiveIndex(activeIdx);
-         }
+      if (activeIdx >= 0 && activeIdx < numItems && activeIdx !== lastActiveIndex) {
+        lastActiveIndex = activeIdx;
+        activeIndexRef.current = activeIdx;
+        setActiveIndex(activeIdx);
       }
-      
+
       if (textContainerRef.current) {
-         gsap.set(textContainerRef.current, {
-            autoAlpha: smoothHover,
-            y: (1 - smoothHover) * 20
-         });
+        gsap.set(textContainerRef.current, {
+          autoAlpha: smoothHover,
+          y: (1 - smoothHover) * 20,
+        });
       }
+
+      let maxFocusDelta = 0;
 
       cardRefs.current.forEach((card, i) => {
         if (!card) return;
 
         const baseX = i * SPACING_X;
         const baseY = i * SPACING_Y;
-        
-        let targetX = trackOffX + baseX;
-        let targetY = trackOffY + baseY;
+        const targetX = trackOffX + baseX;
+        const targetY = trackOffY + baseY;
 
         const dist = i - smoothTargetIndex;
-
         const pushFactor = Math.tanh(dist * 2.5);
         const xPush = pushFactor * (PUSH_SLOTS * SPACING_X) * smoothHover;
         const yPush = pushFactor * (PUSH_SLOTS * SPACING_Y) * smoothHover;
-        
         const idealFocus = Math.max(0, 1 - Math.abs(dist * 1.5));
-        
-        if (idealFocus > cardFocusArray[i]) {
-            cardFocusArray[i] += (idealFocus - cardFocusArray[i]) * 0.055; 
-        } else {
-            cardFocusArray[i] += (idealFocus - cardFocusArray[i]) * 0.15;  
-        }
-        
-        const e_smooth_focus = cardFocusArray[i] * smoothHover;
 
-        const scale = 1 + e_smooth_focus * 0.65; 
-        const rotateY = STATIC_ROT_Y + e_smooth_focus * (-STATIC_ROT_Y); 
-        const rotateX = STATIC_ROT_X + e_smooth_focus * (-STATIC_ROT_X); 
-        
+        if (reduceMotion) {
+          cardFocusArray[i] = idealFocus;
+        } else {
+          const factor = idealFocus > cardFocusArray[i] ? 0.055 : 0.15;
+          const nextFocus = cardFocusArray[i] + (idealFocus - cardFocusArray[i]) * factor;
+          maxFocusDelta = Math.max(maxFocusDelta, Math.abs(idealFocus - nextFocus));
+          cardFocusArray[i] = nextFocus;
+        }
+
+        const eSmoothFocus = cardFocusArray[i] * smoothHover;
+        const scale = 1 + eSmoothFocus * 0.65;
+        const rotateY = STATIC_ROT_Y + eSmoothFocus * -STATIC_ROT_Y;
+        const rotateX = STATIC_ROT_X + eSmoothFocus * -STATIC_ROT_X;
         const baseZIndex = numItems - i;
-        const activeZIndex = Math.round(e_smooth_focus * 1000);
+        const activeZIndex = Math.round(eSmoothFocus * 1000);
 
         gsap.set(card, {
           x: targetX + xPush,
           y: targetY + yPush,
-          z: e_smooth_focus * 250, 
-          rotateY: rotateY,
-          rotateX: rotateX,
-          scale: scale,
+          z: eSmoothFocus * 250,
+          rotateY,
+          rotateX,
+          scale,
           zIndex: baseZIndex + activeZIndex,
-          transformOrigin: "center center"
+          transformOrigin: 'center center',
         });
       });
+
+      const isSettled =
+        !isHovered &&
+        !isTouchDragging &&
+        Math.abs(lockedTargetIndex - smoothTargetIndex) < 0.001 &&
+        Math.abs(1 - smoothHover) < 0.001 &&
+        maxFocusDelta < 0.001;
+
+      if (isSettled) {
+        stopTicker();
+      }
     };
 
-    gsap.ticker.add(updateCoverflow);
-    updateCoverflow(); 
+    startTicker();
+    updateCoverflow();
 
     return () => {
-      gsap.ticker.remove(updateCoverflow);
+      stopTicker();
+      wakeTickerRef.current = null;
+      window.removeEventListener('resize', onResize);
       if (container) {
         container.removeEventListener('mousemove', onMouseMove);
         container.removeEventListener('mouseleave', onMouseLeave);
         container.removeEventListener('mouseenter', onMouseMove);
+        container.removeEventListener('pointerdown', onPointerDown);
+        container.removeEventListener('pointermove', onPointerMove);
+        container.removeEventListener('pointerup', onPointerEnd);
+        container.removeEventListener('pointercancel', onPointerEnd);
       }
       intersectionObserver.disconnect();
     };
   }, [items]);
 
   return (
-    <div className="relative w-full h-[100dvh] flex flex-col items-center justify-center overflow-hidden select-none font-sans">
-      <main 
+    <div className="relative flex h-full w-full select-none flex-col items-center justify-center overflow-hidden font-sans">
+      <div
         ref={containerRef}
-        className="w-full h-full cursor-ew-resize flex items-center"
+        className="flex h-full w-full cursor-ew-resize items-center touch-pan-y"
         style={{ perspective: '4000px', perspectiveOrigin: '50% -120%', transformStyle: 'preserve-3d' }}
       >
-        {items.map((_, reverse_i) => {
-          const i = items.length - 1 - reverse_i;
+        {items.map((_, reverseIndex) => {
+          const i = items.length - 1 - reverseIndex;
           const item = items[i];
           return (
-          <div
-            key={item.id}
-            ref={(el) => {
-              cardRefs.current[i] = el;
-            }}
-            className="absolute top-0 left-0 will-change-transform"
-            style={{
-              width: '180px',
-              height: '252px', 
-              marginLeft: '-90px',
-              marginTop: '-126px',
-              transformStyle: 'preserve-3d', 
-            }}
-          >
-            {/* --- SHADOW PLATE --- */}
-            <div 
-              className="absolute inset-0 bg-transparent"
-              style={{
-                transform: 'translateZ(-17px)', 
-                boxShadow: '-15px 25px 25px rgba(0,0,0,0.25)', 
-                pointerEvents: 'none'
+            <div
+              key={item.id}
+              ref={(el) => {
+                cardRefs.current[i] = el;
               }}
-            ></div>
-
-            {/* --- 3D FACE: FRONT --- */}
-            <div 
-              className="absolute inset-0 flex bg-site-neutral-50"
+              className="absolute left-0 top-0"
               style={{
-                transform: 'translateZ(16px)', 
-                backfaceVisibility: 'hidden',
-                boxShadow: 'inset 0 0 0 3px white', 
+                width: '180px',
+                height: '252px',
+                marginLeft: '-90px',
+                marginTop: '-126px',
+                transformStyle: 'preserve-3d',
               }}
             >
-              <div className="w-full h-full relative overflow-hidden group">
-                 <Image
-                   src={item.coverUrl} 
-                   loading="lazy"
-                   alt={item.title}
-                   fill
-                   sizes="317px"
-                   className="object-cover"
-                 />
-                 <div className="absolute inset-0 bg-site-neutral-950/10 group-hover:bg-transparent transition-colors duration-500" />
-                 <div className="absolute inset-0 border-[3px] border-site-neutral-50 pointer-events-none" />
+              <div
+                className="pointer-events-none absolute inset-0 bg-transparent"
+                style={{
+                  transform: 'translateZ(-17px)',
+                  boxShadow: '-15px 25px 25px rgba(0,0,0,0.22)',
+                }}
+              />
+
+              <div
+                className="absolute inset-0 flex bg-site-neutral-50"
+                style={{
+                  transform: 'translateZ(16px)',
+                  backfaceVisibility: 'hidden',
+                  boxShadow: 'inset 0 0 0 3px white',
+                }}
+              >
+                <div className="group relative h-full w-full overflow-hidden">
+                  <Image
+                    src={item.coverUrl}
+                    loading="lazy"
+                    alt={item.title}
+                    fill
+                    sizes="317px"
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-site-neutral-950/10 transition-colors duration-500 group-hover:bg-transparent" />
+                  <div className="pointer-events-none absolute inset-0 border-[3px] border-site-neutral-50" />
+                </div>
               </div>
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-site-neutral-50/5 to-site-neutral-50/10 pointer-events-none z-30" />
+
+              <div
+                className="absolute inset-0 bg-site-neutral-100"
+                style={{
+                  transform: 'rotateY(180deg) translateZ(16px)',
+                  boxShadow: 'inset 0 0 0 3px white',
+                }}
+              />
+
+              <div
+                className="absolute top-0 bg-site-stone-50"
+                style={{
+                  width: '32px',
+                  height: '100%',
+                  left: '50%',
+                  marginLeft: '-16px',
+                  transform: 'rotateY(90deg) translateZ(90px)',
+                  borderTop: '3px solid white',
+                  borderBottom: '3px solid white',
+                  backgroundImage:
+                    'repeating-linear-gradient(to right, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)',
+                }}
+              />
+
+              <div
+                className="absolute top-0 bg-site-stone-50"
+                style={{
+                  width: '32px',
+                  height: '100%',
+                  left: '50%',
+                  marginLeft: '-16px',
+                  transform: 'rotateY(-90deg) translateZ(90px)',
+                  borderTop: '3px solid white',
+                  borderBottom: '3px solid white',
+                  backgroundImage:
+                    'repeating-linear-gradient(to right, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)',
+                }}
+              />
+
+              <div
+                className="absolute left-0 bg-site-stone-50"
+                style={{
+                  width: '100%',
+                  height: '32px',
+                  top: '50%',
+                  marginTop: '-16px',
+                  transform: 'rotateX(90deg) translateZ(126px)',
+                  borderLeft: '3px solid white',
+                  borderRight: '3px solid white',
+                  backgroundImage:
+                    'repeating-linear-gradient(to bottom, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)',
+                }}
+              />
+
+              <div
+                className="absolute left-0 bg-site-stone-50"
+                style={{
+                  width: '100%',
+                  height: '32px',
+                  top: '50%',
+                  marginTop: '-16px',
+                  transform: 'rotateX(-90deg) translateZ(126px)',
+                  borderLeft: '3px solid white',
+                  borderRight: '3px solid white',
+                  backgroundImage:
+                    'repeating-linear-gradient(to bottom, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)',
+                }}
+              />
             </div>
-
-            {/* --- 3D FACE: BACK --- */}
-            <div 
-              className="absolute inset-0 bg-site-neutral-100"
-              style={{
-                transform: 'rotateY(180deg) translateZ(16px)',
-                boxShadow: 'inset 0 0 0 3px white',
-              }}
-            ></div>
-
-            {/* --- 3D FACE: RIGHT (Paper Edge) --- */}
-            <div 
-              className="absolute top-0 bg-site-stone-50"
-              style={{
-                width: '32px', height: '100%', left: '50%', marginLeft: '-16px',
-                transform: 'rotateY(90deg) translateZ(90px)',
-                borderTop: '3px solid white', borderBottom: '3px solid white',
-                backgroundImage: 'repeating-linear-gradient(to right, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)',
-                boxShadow: 'inset 2px 0 10px rgba(0,0,0,0.02)'
-              }}
-            ></div>
-
-            {/* --- 3D FACE: LEFT (Paper Edge) --- */}
-            <div 
-              className="absolute top-0 bg-site-stone-50"
-              style={{
-                width: '32px', height: '100%', left: '50%', marginLeft: '-16px',
-                transform: 'rotateY(-90deg) translateZ(90px)',
-                borderTop: '3px solid white', borderBottom: '3px solid white',
-                backgroundImage: 'repeating-linear-gradient(to right, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)'
-              }}
-            ></div>
-
-            {/* --- 3D FACE: TOP (Paper Edge) --- */}
-            <div 
-              className="absolute left-0 bg-site-stone-50"
-              style={{
-                width: '100%', height: '32px', top: '50%', marginTop: '-16px',
-                transform: 'rotateX(90deg) translateZ(126px)',
-                borderLeft: '3px solid white', borderRight: '3px solid white',
-                backgroundImage: 'repeating-linear-gradient(to bottom, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)'
-              }}
-            ></div>
-
-            {/* --- 3D FACE: BOTTOM (Paper Edge) --- */}
-            <div 
-              className="absolute left-0 bg-site-stone-50"
-              style={{
-                width: '100%', height: '32px', top: '50%', marginTop: '-16px',
-                transform: 'rotateX(-90deg) translateZ(126px)',
-                borderLeft: '3px solid white', borderRight: '3px solid white',
-                backgroundImage: 'repeating-linear-gradient(to bottom, transparent, transparent 1px, rgba(0,0,0,0.04) 2px, transparent 3px)'
-              }}
-            ></div>
-          </div>
           );
         })}
-      </main>
+      </div>
 
-      {/* DYNAMIC TEXT CONTAINER */}
-      <div 
-        ref={textContainerRef} 
-        className="absolute bottom-[4%] left-1/2 -translate-x-1/2 w-full max-w-3xl flex flex-col items-center justify-start text-center opacity-0 px-6 z-50 pointer-events-none"
+      <div
+        ref={textContainerRef}
+        className="pointer-events-none absolute bottom-[4%] left-1/2 z-50 flex w-full max-w-3xl -translate-x-1/2 flex-col items-center justify-start px-6 text-center opacity-0"
         aria-live="polite"
       >
-        <h2 
-          className="text-[20px] md:text-[28px] font-medium text-site-gray-800 dark:text-site-gray-100 mb-3 leading-tight max-w-full line-clamp-3"
+        <h3
+          className="mb-3 max-w-full line-clamp-2 text-[20px] font-medium leading-tight text-site-ink md:text-[26px]"
           title={activeBook.title}
         >
           {activeBook.title}
-        </h2>
-        
-        <div className="flex items-center justify-center gap-3 mb-3 pointer-events-auto">
+        </h3>
+
+        <div className="pointer-events-auto mb-3 flex items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => selectAdjacentBook(-1)}
             disabled={activeIndex === 0}
             aria-label="选择上一册"
             title="上一册"
-            className="size-9 shrink-0 inline-flex items-center justify-center text-site-gray-500 hover:text-site-gray-900 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-site-stone-700 transition-colors hover:bg-site-stone-200 hover:text-site-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronLeft className="size-5" aria-hidden="true" />
           </button>
-          <p className="text-[13px] md:text-[14px] font-bold text-site-red-600 uppercase text-center max-w-[min(65vw,32rem)]">
+          <p className="max-w-[min(65vw,32rem)] text-center text-sm font-semibold text-site-red-700">
             {activeBook.volume}
           </p>
           <button
@@ -348,15 +438,13 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
             disabled={activeIndex === items.length - 1}
             aria-label="选择下一册"
             title="下一册"
-            className="size-9 shrink-0 inline-flex items-center justify-center text-site-gray-500 hover:text-site-gray-900 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-site-stone-700 transition-colors hover:bg-site-stone-200 hover:text-site-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronRight className="size-5" aria-hidden="true" />
           </button>
         </div>
-        
-        <p 
-          className="text-[13px] md:text-[15px] font-serif text-site-gray-500 max-w-2xl mx-auto leading-relaxed mb-5 line-clamp-2"
-        >
+
+        <p className="mx-auto mb-5 max-w-2xl line-clamp-2 font-serif text-sm leading-relaxed text-site-stone-600 md:text-[15px]">
           {activeBook.description}
         </p>
 
@@ -364,12 +452,13 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
           <Link
             href={activeBookHref}
             aria-label={`打开《${activeBook.title}》`}
-            className="relative pointer-events-auto z-[60] rounded-full bg-site-neutral-900 px-8 py-2.5 text-sm font-medium text-site-neutral-50 shadow-xl transition-all hover:scale-105 hover:bg-site-neutral-950 dark:bg-site-neutral-50 dark:text-site-ink dark:hover:bg-site-neutral-200"
+            className="pointer-events-auto relative z-[60] inline-flex min-h-11 items-center rounded-full bg-site-neutral-900 px-8 py-2.5 text-sm font-medium text-site-neutral-50 shadow-lg transition-transform hover:scale-105 hover:bg-site-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 focus-visible:ring-offset-2"
           >
             {activeBook.open.type === 'sketchbook' ? '展开游记' : '阅读笔记'}
           </Link>
         ) : (
           <button
+            ref={openTriggerRef}
             type="button"
             onClick={() => {
               if (items[activeIndexRef.current]) {
@@ -377,30 +466,64 @@ export function BookShelf({ books = bookshelfBooks }: BookShelfProps) {
               }
             }}
             aria-label={`翻开《${activeBook.title}》`}
-            className="relative pointer-events-auto z-[60] rounded-full bg-site-neutral-900 px-8 py-2.5 text-sm font-medium text-site-neutral-50 shadow-xl transition-all hover:scale-105 hover:bg-site-neutral-950 dark:bg-site-neutral-50 dark:text-site-ink dark:hover:bg-site-neutral-200"
+            className="pointer-events-auto relative z-[60] inline-flex min-h-11 cursor-pointer items-center rounded-full bg-site-neutral-900 px-8 py-2.5 text-sm font-medium text-site-neutral-50 shadow-lg transition-transform hover:scale-105 hover:bg-site-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 focus-visible:ring-offset-2"
           >
             翻开阅读
           </button>
         )}
       </div>
 
-      {/* --- OPENED BOOK 3D VIEWER OVERLAY --- */}
       {openedBook && (
-        <OpenBookViewer book={openedBook} onClose={() => setOpenedBook(null)} />
+        <OpenBookViewer
+          book={openedBook}
+          onClose={() => {
+            setOpenedBook(null);
+            window.requestAnimationFrame(() => {
+              openTriggerRef.current?.focus();
+            });
+          }}
+        />
       )}
     </div>
   );
 }
 
-function OpenBookViewer({ book, onClose }: { book: DisplayBook, onClose: () => void }) {
+function OpenBookViewer({ book, onClose }: { book: DisplayBook; onClose: () => void }) {
   const [step, setStep] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    if (reduceMotion) {
+      setStep(4);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+    }
+
     const t1 = setTimeout(() => setStep(1), 50);
     const t2 = setTimeout(() => setStep(2), 650);
     const t3 = setTimeout(() => setStep(3), 850);
@@ -416,120 +539,124 @@ function OpenBookViewer({ book, onClose }: { book: DisplayBook, onClose: () => v
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={`《${book.title}》详情`}
-      className={`fixed inset-0 z-[100] bg-site-gray-50/95 dark:bg-site-neutral-950/95 backdrop-blur-md flex items-center justify-center font-sans transition-opacity duration-700 ease-out ${step > 0 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-[100] flex items-center justify-center bg-site-canvas/95 font-sans backdrop-blur-md transition-opacity duration-500 ease-out ${step > 0 ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
     >
-      <button 
+      <button
         type="button"
         onClick={onClose}
         autoFocus
         aria-label="关闭书籍详情"
-        className="absolute top-4 right-4 md:top-8 md:right-8 z-[110] size-11 inline-flex items-center justify-center text-site-gray-500 hover:text-site-neutral-950 dark:hover:text-site-neutral-50 bg-site-neutral-950/5 dark:bg-site-neutral-50/5 hover:bg-site-neutral-950/10 dark:hover:bg-site-neutral-50/10 rounded-full transition-colors cursor-pointer"
+        className="absolute right-4 top-4 z-[110] inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-site-stone-300 bg-site-canvas text-site-ink transition-colors hover:bg-site-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-site-blue-600 md:right-8 md:top-8"
       >
         <X className="size-5" aria-hidden="true" />
       </button>
-      
+
       <div style={{ perspective: '3000px' }}>
-        <div 
-          className="relative aspect-[5/7] transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ 
+        <div
+          className="relative aspect-[5/7] transition-transform duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+          style={{
             width: 'min(340px, calc((100vw - 32px) / 2), calc((100dvh - 64px) * 5 / 7))',
             transformStyle: 'preserve-3d',
-            transform: step > 0 ? 'translateX(50%)' : 'translateX(0px)'
+            transform: step > 0 ? 'translateX(50%)' : 'translateX(0px)',
           }}
         >
-           {/* RIGHT SIDE STATIC SPREAD */}
-           <div 
-             className="absolute inset-0 bg-site-stone-50 flex flex-col px-4 py-5 sm:px-10 sm:py-12 shadow-2xl items-center justify-start text-center border-l shadow-[-10px_0_20px_rgba(0,0,0,0.05)] border-site-gray-200"
-           >
-              <h3 className="text-[9px] sm:text-[11px] font-bold text-site-gray-400 mb-3 sm:mb-8 uppercase line-clamp-1 text-site-neutral-950">{book.title}</h3>
-              <Image src={book.coverUrl} alt={`${book.title} cover`} width={340} height={224} className="w-full h-[42%] sm:h-56 object-cover mb-3 sm:mb-8 rounded-sm shadow-inner grayscale contrast-125 opacity-90" />
-              <p className="text-site-gray-600 leading-relaxed text-[10px] sm:text-[13px] font-serif text-justify line-clamp-4 text-site-neutral-950">
-                {book.description}
+          <div className="absolute inset-0 flex flex-col items-center justify-start border-l border-site-stone-300 bg-site-stone-50 px-4 py-5 text-center shadow-2xl sm:px-10 sm:py-12">
+            <h3 className="mb-3 line-clamp-1 text-xs font-semibold text-site-stone-700 sm:mb-6">
+              {book.title}
+            </h3>
+            <Image
+              src={book.coverUrl}
+              alt={`${book.title} 封面`}
+              width={340}
+              height={224}
+              className="mb-3 h-[42%] w-full rounded-sm object-cover opacity-90 shadow-inner grayscale contrast-125 sm:mb-6 sm:h-52"
+            />
+            <p className="line-clamp-5 text-justify font-serif text-xs leading-relaxed text-site-ink sm:text-sm">
+              {book.description}
+            </p>
+            {book.href ? (
+              <Link
+                href={book.href}
+                className="mt-4 inline-flex min-h-10 items-center rounded-full border border-site-ink/30 px-4 text-xs font-medium text-site-ink transition-colors hover:bg-site-ink hover:text-site-canvas sm:mt-6"
+              >
+                阅读相关笔记 →
+              </Link>
+            ) : null}
+          </div>
+
+          <div
+            className="absolute inset-0 origin-left transition-transform duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+            style={{
+              transformStyle: 'preserve-3d',
+              transform: step > 0 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+              zIndex: 40,
+            }}
+          >
+            <div className="absolute inset-0 bg-site-neutral-50" style={{ backfaceVisibility: 'hidden' }}>
+              <Image src={book.coverUrl} alt={`${book.title} 封面`} width={340} height={476} className="h-full w-full object-cover shadow-2xl" />
+            </div>
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center border-l border-site-stone-200 bg-site-stone-50 px-4 py-5 text-center font-serif text-site-ink shadow-inner sm:px-10 sm:py-12"
+              style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+            >
+              <h2 className="mb-3 line-clamp-4 text-sm font-semibold leading-snug sm:mb-5 sm:text-lg">
+                {book.title}
+              </h2>
+              <div className="mb-4 h-px w-12 bg-site-red-700 sm:mb-6" />
+              <p className="font-sans text-xs leading-relaxed text-site-stone-600">
+                作者：{book.volume}
               </p>
-              {book.href ? (
-                <Link
-                  href={book.href}
-                  className="mt-4 inline-flex min-h-9 items-center rounded-full border border-site-gray-300 px-4 text-[10px] text-site-neutral-950 transition-colors hover:bg-site-neutral-950 hover:text-site-neutral-50 sm:mt-6 sm:text-xs"
-                >
-                  阅读相关笔记 →
-                </Link>
-              ) : null}
-           </div>
+              <div className="mt-4 font-mono text-xs text-site-stone-600 sm:mt-6">
+                {book.year} · {book.pageCount} 页
+              </div>
+            </div>
+          </div>
 
-           {/* FRONT COVER */}
-           <div 
-             className="absolute inset-0 origin-left transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-             style={{ 
-               transformStyle: 'preserve-3d', 
-               transform: step > 0 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
-               zIndex: 40 
-             }}
-           >
-             <div className="absolute inset-0 bg-site-neutral-50" style={{ backfaceVisibility: 'hidden' }}>
-                <Image src={book.coverUrl} alt={`${book.title} cover`} width={340} height={476} className="w-full h-full object-cover shadow-2xl" />
-             </div>
-             <div className="absolute inset-0 bg-site-stone-50 flex flex-col px-4 py-5 sm:px-10 sm:py-12 shadow-inner items-center justify-center text-center font-serif text-site-gray-800 border-l border-site-gray-100" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
-                <h2 className="text-[11px] sm:text-[18px] font-medium mb-3 sm:mb-5 italic leading-snug line-clamp-5">{book.title}</h2>
-                <div className="w-12 h-px bg-site-red-600 mb-4 sm:mb-8"></div>
-                <p className="text-[9px] sm:text-xs text-site-gray-500 leading-relaxed font-sans uppercase">
-                   Author:<br/>{book.volume}
-                </p>
-                <div className="mt-4 sm:mt-8 text-[9px] sm:text-[11px] text-site-gray-400 font-sans">
-                  Pg. {book.year}
-                </div>
-             </div>
-           </div>
+          <div
+            className="absolute inset-0 origin-left transition-transform duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+            style={{
+              transformStyle: 'preserve-3d',
+              transform: step > 1 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+              zIndex: 30,
+            }}
+          >
+            <div className="absolute inset-0 border-r border-site-stone-200 bg-site-neutral-50" style={{ backfaceVisibility: 'hidden' }}>
+              <Image src={book.coverUrl} alt="" aria-hidden="true" width={340} height={476} className="h-full w-full object-cover opacity-10" />
+            </div>
+            <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }} />
+          </div>
 
-           {/* FLIPPING PAGE 1 */}
-           <div 
-             className="absolute inset-0 origin-left transition-transform duration-[1000ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-             style={{ 
-               transformStyle: 'preserve-3d', 
-               transform: step > 1 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
-               zIndex: 30 
-             }}
-           >
-             <div className="absolute inset-0 bg-site-neutral-50 border-r border-site-neutral-100" style={{ backfaceVisibility: 'hidden' }}>
-                <Image src={book.coverUrl} alt="" aria-hidden="true" width={340} height={476} className="w-full h-full object-cover opacity-10" />
-             </div>
-             <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}></div>
-           </div>
-           
-           {/* FLIPPING PAGE 2 */}
-           <div 
-             className="absolute inset-0 origin-left transition-transform duration-[1000ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-             style={{ 
-               transformStyle: 'preserve-3d', 
-               transform: step > 2 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
-               zIndex: 20 
-             }}
-           >
-             <div className="absolute inset-0 bg-site-neutral-50 border-r border-site-neutral-100 p-4 sm:p-10 flex flex-col justify-end" style={{ backfaceVisibility: 'hidden' }}>
-                <div className="w-full h-1/2 bg-site-gray-100 rounded-sm mb-4 bg-cover bg-center" style={{ backgroundImage: `url(${book.coverUrl})`, opacity: 0.2 }}></div>
-                <div className="h-4 bg-site-gray-200 w-3/4 mb-2"></div>
-                <div className="h-4 bg-site-gray-200 w-1/2"></div>
-             </div>
-             <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}></div>
-           </div>
+          <div
+            className="absolute inset-0 origin-left transition-transform duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+            style={{
+              transformStyle: 'preserve-3d',
+              transform: step > 2 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+              zIndex: 20,
+            }}
+          >
+            <div className="absolute inset-0 flex flex-col justify-end border-r border-site-stone-200 bg-site-neutral-50 p-4 sm:p-10" style={{ backfaceVisibility: 'hidden' }}>
+              <div className="mb-4 h-1/2 w-full rounded-sm bg-site-stone-200 opacity-30" />
+              <div className="mb-2 h-3 w-3/4 bg-site-stone-200" />
+              <div className="h-3 w-1/2 bg-site-stone-200" />
+            </div>
+            <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }} />
+          </div>
 
-           {/* FLIPPING PAGE 3 */}
-           <div 
-             className="absolute inset-0 origin-left transition-transform duration-[1000ms] ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[-10px_0_20px_rgba(0,0,0,0.05)]"
-             style={{ 
-               transformStyle: 'preserve-3d', 
-               transform: step > 3 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
-               zIndex: 10
-             }}
-           >
-             <div className="absolute inset-0 bg-site-neutral-50 border-r border-site-neutral-100" style={{ backfaceVisibility: 'hidden' }}>
-             </div>
-             
-             <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}></div>
-           </div>
-           
+          <div
+            className="absolute inset-0 origin-left shadow-[-10px_0_20px_rgba(0,0,0,0.05)] transition-transform duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+            style={{
+              transformStyle: 'preserve-3d',
+              transform: step > 3 ? 'rotateY(-180deg)' : 'rotateY(0deg)',
+              zIndex: 10,
+            }}
+          >
+            <div className="absolute inset-0 border-r border-site-stone-200 bg-site-neutral-50" style={{ backfaceVisibility: 'hidden' }} />
+            <div className="absolute inset-0 bg-site-stone-50" style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }} />
+          </div>
         </div>
       </div>
     </div>
