@@ -18,6 +18,7 @@ import {
   CONTENT_GRAPH_RELATIONS,
   CONTENT_GRAPH_TRAILS,
   type ContentGraphRelation,
+  type ContentGraphTrail,
 } from "@/data/content-graph";
 
 interface KnowledgeMapPost {
@@ -32,6 +33,8 @@ interface KnowledgeMapPost {
 
 interface BlogKnowledgeMapProps {
   posts: KnowledgeMapPost[];
+  trails?: ContentGraphTrail[];
+  relations?: ContentGraphRelation[];
 }
 
 interface PositionedNode extends KnowledgeMapPost, SimulationNodeDatum {
@@ -96,9 +99,13 @@ function splitTitle(title: string) {
   return [first, second ? `${second}${compact.length > 22 ? "…" : ""}` : ""];
 }
 
-function buildGraph(posts: KnowledgeMapPost[]) {
+function buildGraph(
+  posts: KnowledgeMapPost[],
+  trails: ContentGraphTrail[],
+  allRelations: ContentGraphRelation[],
+) {
   const availableSlugs = new Set(posts.map((post) => post.slug));
-  const relations = CONTENT_GRAPH_RELATIONS.filter(
+  const relations = allRelations.filter(
     (relation) =>
       availableSlugs.has(relation.from) && availableSlugs.has(relation.to),
   );
@@ -119,14 +126,12 @@ function buildGraph(posts: KnowledgeMapPost[]) {
   ];
 
   const nodes: PositionedNode[] = posts.map((post, index) => {
-    const trailIds = CONTENT_GRAPH_TRAILS.filter((trail) =>
-      trail.articles.includes(post.slug),
-    ).map((trail) => trail.id);
+    const trailIds = trails
+      .filter((trail) => trail.articles.includes(post.slug))
+      .map((trail) => trail.id);
     const primaryTrailIndex = Math.max(
       0,
-      CONTENT_GRAPH_TRAILS.findIndex((trail) =>
-        trail.articles.includes(post.slug),
-      ),
+      trails.findIndex((trail) => trail.articles.includes(post.slug)),
     );
     const [centerX, centerY] =
       trailCenters[primaryTrailIndex % trailCenters.length];
@@ -170,8 +175,15 @@ function buildGraph(posts: KnowledgeMapPost[]) {
   return { nodes, links };
 }
 
-export function BlogKnowledgeMap({ posts }: BlogKnowledgeMapProps) {
-  const { nodes, links } = useMemo(() => buildGraph(posts), [posts]);
+export function BlogKnowledgeMap({
+  posts,
+  trails = CONTENT_GRAPH_TRAILS,
+  relations = CONTENT_GRAPH_RELATIONS,
+}: BlogKnowledgeMapProps) {
+  const { nodes, links } = useMemo(
+    () => buildGraph(posts, trails, relations),
+    [posts, trails, relations],
+  );
   const [activeTrailId, setActiveTrailId] = useState<string>("all");
   const [selectedSlug, setSelectedSlug] = useState<string>(
     "creative/product/obsidian-future-note-making",
@@ -179,7 +191,7 @@ export function BlogKnowledgeMap({ posts }: BlogKnowledgeMapProps) {
 
   const selectedNode =
     nodes.find((node) => node.slug === selectedSlug) ?? nodes[0];
-  const activeTrail = CONTENT_GRAPH_TRAILS.find(
+  const activeTrail = trails.find(
     (trail) => trail.id === activeTrailId,
   );
   const visibleSlugs = useMemo(
@@ -217,7 +229,7 @@ export function BlogKnowledgeMap({ posts }: BlogKnowledgeMapProps) {
 
   function selectTrail(trailId: string) {
     setActiveTrailId(trailId);
-    const trail = CONTENT_GRAPH_TRAILS.find((item) => item.id === trailId);
+    const trail = trails.find((item) => item.id === trailId);
     if (trail?.articles[0]) setSelectedSlug(trail.articles[0]);
   }
 
@@ -263,7 +275,7 @@ export function BlogKnowledgeMap({ posts }: BlogKnowledgeMapProps) {
         >
           全部关系
         </button>
-        {CONTENT_GRAPH_TRAILS.map((trail) => (
+        {trails.map((trail) => (
           <button
             key={trail.id}
             type="button"

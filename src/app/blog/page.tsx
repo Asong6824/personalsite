@@ -27,7 +27,10 @@ export default async function BlogIndexPage() {
     const latestPosts = [...allPosts]
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 12);
-    const contentGraphSlugs = new Set(contentGraph.trails.flatMap((trail) => trail.articles));
+    const contentGraphSlugs = new Set([
+        ...contentGraph.trails.flatMap((trail) => trail.articles),
+        ...contentGraph.relations.flatMap((relation) => [relation.from, relation.to]),
+    ]);
     const knowledgeMapPosts = allPosts
         .filter((post) => contentGraphSlugs.has(post.slug))
         .map((post) => ({
@@ -96,7 +99,11 @@ export default async function BlogIndexPage() {
                     </div>
                 </section>
 
-                <BlogKnowledgeMap posts={knowledgeMapPosts} />
+                <BlogKnowledgeMap
+                    posts={knowledgeMapPosts}
+                    trails={contentGraph.trails}
+                    relations={contentGraph.relations}
+                />
 
                 <section aria-labelledby="latest-heading" className="pt-12 lg:pt-16">
                     <div className="grid gap-8 lg:grid-cols-12 lg:gap-8">
