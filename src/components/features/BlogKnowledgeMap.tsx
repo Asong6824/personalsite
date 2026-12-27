@@ -2,49 +2,18 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  forceCenter,
-  forceCollide,
-  forceLink,
-  forceManyBody,
-  forceSimulation,
-  forceX,
-  forceY,
-  type SimulationLinkDatum,
-  type SimulationNodeDatum,
-} from "d3-force";
 
-import {
-  CONTENT_GRAPH_RELATIONS,
-  CONTENT_GRAPH_TRAILS,
-  type ContentGraphRelation,
-  type ContentGraphTrail,
+import type {
+  ContentGraphRelation,
+  ContentGraphTrail,
 } from "@/data/content-graph";
-
-interface KnowledgeMapPost {
-  slug: string;
-  title: string;
-  date: string;
-  channel: string;
-  column: string;
-  tags: string[];
-  excerpt?: string;
-}
+import type { KnowledgeMapNode } from "@/lib/knowledge-map-layout";
 
 interface BlogKnowledgeMapProps {
-  posts: KnowledgeMapPost[];
-  trails?: ContentGraphTrail[];
-  relations?: ContentGraphRelation[];
+  nodes: KnowledgeMapNode[];
+  links: ContentGraphRelation[];
+  trails: ContentGraphTrail[];
 }
-
-interface PositionedNode extends KnowledgeMapPost, SimulationNodeDatum {
-  degree: number;
-  trailIds: string[];
-}
-
-interface PositionedLink
-  extends SimulationLinkDatum<PositionedNode>,
-    ContentGraphRelation {}
 
 const GRAPH_WIDTH = 940;
 const GRAPH_HEIGHT = 620;
@@ -86,12 +55,6 @@ const RELATION_LABELS: Record<ContentGraphRelation["type"], string> = {
   reflection: "相互映照",
 };
 
-function getNodeSlug(
-  endpoint: string | number | PositionedNode,
-): string {
-  return typeof endpoint === "object" ? endpoint.slug : String(endpoint);
-}
-
 function splitTitle(title: string) {
   const compact = title.replace(/\s+/g, " ");
   const first = compact.slice(0, 11);
@@ -99,132 +62,52 @@ function splitTitle(title: string) {
   return [first, second ? `${second}${compact.length > 22 ? "…" : ""}` : ""];
 }
 
-function buildGraph(
-  posts: KnowledgeMapPost[],
-  trails: ContentGraphTrail[],
-  allRelations: ContentGraphRelation[],
-) {
-  const availableSlugs = new Set(posts.map((post) => post.slug));
-  const relations = allRelations.filter(
-    (relation) =>
-      availableSlugs.has(relation.from) && availableSlugs.has(relation.to),
-  );
-  const degrees = new Map<string, number>();
-
-  relations.forEach((relation) => {
-    degrees.set(relation.from, (degrees.get(relation.from) ?? 0) + 1);
-    degrees.set(relation.to, (degrees.get(relation.to) ?? 0) + 1);
-  });
-
-  const trailCenters = [
-    [250, 170],
-    [470, 120],
-    [720, 190],
-    [710, 430],
-    [440, 500],
-    [190, 410],
-  ];
-
-  const nodes: PositionedNode[] = posts.map((post, index) => {
-    const trailIds = trails
-      .filter((trail) => trail.articles.includes(post.slug))
-      .map((trail) => trail.id);
-    const primaryTrailIndex = Math.max(
-      0,
-      trails.findIndex((trail) => trail.articles.includes(post.slug)),
-    );
-    const [centerX, centerY] =
-      trailCenters[primaryTrailIndex % trailCenters.length];
-    const angle = index * 2.399963;
-    const offset = 38 + (index % 4) * 18;
-
-    return {
-      ...post,
-      degree: degrees.get(post.slug) ?? 0,
-      trailIds,
-      x: centerX + Math.cos(angle) * offset,
-      y: centerY + Math.sin(angle) * offset,
-    };
-  });
-
-  const links: PositionedLink[] = relations.map((relation) => ({
-    ...relation,
-    source: relation.from,
-    target: relation.to,
-  }));
-
-  const simulation = forceSimulation(nodes)
-    .force(
-      "link",
-      forceLink<PositionedNode, PositionedLink>(links)
-        .id((node) => node.slug)
-        .distance((link) => (link.type === "related" ? 128 : 108))
-        .strength(0.36),
-    )
-    .force("charge", forceManyBody().strength(-235))
-    .force("center", forceCenter(GRAPH_WIDTH / 2, GRAPH_HEIGHT / 2))
-    .force("collision", forceCollide<PositionedNode>().radius(44).strength(0.9))
-    .force("x", forceX(GRAPH_WIDTH / 2).strength(0.025))
-    .force("y", forceY(GRAPH_HEIGHT / 2).strength(0.035))
-    .stop();
-
-  for (let index = 0; index < 320; index += 1) {
-    simulation.tick();
-  }
-
-  return { nodes, links };
-}
-
 export function BlogKnowledgeMap({
-  posts,
-  trails = CONTENT_GRAPH_TRAILS,
-  relations = CONTENT_GRAPH_RELATIONS,
+  nodes,
+  links,
+  trails,
 }: BlogKnowledgeMapProps) {
-  const { nodes, links } = useMemo(
-    () => buildGraph(posts, trails, relations),
-    [posts, trails, relations],
-  );
   const [activeTrailId, setActiveTrailId] = useState<string>("all");
   const [selectedSlug, setSelectedSlug] = useState<string>(
     "creative/product/obsidian-future-note-making",
   );
 
-  const selectedNode =
-    nodes.find((node) => node.slug === selectedSlug) ?? nodes[0];
-  const activeTrail = trails.find(
-    (trail) => trail.id === activeTrailId,
+  const nodeBySlug = useMemo(
+    () => new Map(nodes.map((node) => [node.slug, node])),
+    [nodes],
   );
+
+  const selectedNode = nodeBySlug.get(selectedSlug) ?? nodes[0];
+  const activeTrail = trails.find((trail) => trail.id === activeTrailId);
   const visibleSlugs = useMemo(
     () =>
       new Set(
-        activeTrail
-          ? activeTrail.articles
-          : nodes.map((node) => node.slug),
+        activeTrail ? activeTrail.articles : nodes.map((node) => node.slug),
       ),
     [activeTrail, nodes],
   );
   const selectedNeighborSlugs = useMemo(() => {
-    const neighbors = new Set<string>([selectedNode?.slug]);
+    const neighbors = new Set<string>(selectedNode ? [selectedNode.slug] : []);
 
     links.forEach((link) => {
-      const source = getNodeSlug(link.source);
-      const target = getNodeSlug(link.target);
-
-      if (source === selectedNode?.slug) neighbors.add(target);
-      if (target === selectedNode?.slug) neighbors.add(source);
+      if (link.from === selectedNode?.slug) neighbors.add(link.to);
+      if (link.to === selectedNode?.slug) neighbors.add(link.from);
     });
 
     return neighbors;
   }, [links, selectedNode]);
-  const selectedRelations = links.filter((link) => {
-    const source = getNodeSlug(link.source);
-    const target = getNodeSlug(link.target);
-    return source === selectedNode?.slug || target === selectedNode?.slug;
-  });
+  const selectedRelations = useMemo(
+    () =>
+      links.filter(
+        (link) =>
+          link.from === selectedNode?.slug || link.to === selectedNode?.slug,
+      ),
+    [links, selectedNode],
+  );
   const mobilePosts = activeTrail
     ? activeTrail.articles
-        .map((slug) => nodes.find((node) => node.slug === slug))
-        .filter((node): node is PositionedNode => Boolean(node))
+        .map((slug) => nodeBySlug.get(slug))
+        .filter((node): node is KnowledgeMapNode => Boolean(node))
     : nodes;
 
   function selectTrail(trailId: string) {
@@ -295,7 +178,9 @@ export function BlogKnowledgeMap({
       <div className="hidden min-h-[640px] grid-cols-[minmax(0,1fr)_21rem] border border-[var(--channel-ink)]/20 bg-site-stone-100/45 md:grid">
         <div className="relative min-w-0 overflow-hidden border-r border-[var(--channel-ink)]/20">
           <div className="pointer-events-none absolute left-5 top-5 z-10 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--channel-muted)]">
-            {activeTrail ? activeTrail.label : `${nodes.length} 篇文章 · ${links.length} 条联系`}
+            {activeTrail
+              ? activeTrail.label
+              : `${nodes.length} 篇文章 · ${links.length} 条联系`}
           </div>
           <svg
             role="img"
@@ -305,8 +190,10 @@ export function BlogKnowledgeMap({
           >
             <g>
               {links.map((link) => {
-                const source = link.source as PositionedNode;
-                const target = link.target as PositionedNode;
+                const source = nodeBySlug.get(link.from);
+                const target = nodeBySlug.get(link.to);
+                if (!source || !target) return null;
+
                 const belongsToTrail =
                   visibleSlugs.has(source.slug) &&
                   visibleSlugs.has(target.slug);
@@ -461,15 +348,11 @@ export function BlogKnowledgeMap({
                 </p>
                 <div className="space-y-4">
                   {selectedRelations.slice(0, 4).map((relation) => {
-                    const sourceSlug = getNodeSlug(relation.source);
-                    const targetSlug = getNodeSlug(relation.target);
                     const otherSlug =
-                      sourceSlug === selectedNode.slug
-                        ? targetSlug
-                        : sourceSlug;
-                    const otherNode = nodes.find(
-                      (node) => node.slug === otherSlug,
-                    );
+                      relation.from === selectedNode.slug
+                        ? relation.to
+                        : relation.from;
+                    const otherNode = nodeBySlug.get(otherSlug);
 
                     if (!otherNode) return null;
 

@@ -14,11 +14,13 @@ import {
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import { MDXRemote } from 'next-mdx-remote/rsc'; // 用于 App Router (RSC)渲染 MDX
 import { TableOfContents } from '@/components/ui/TableOfContents';
+import StructuredData from '@/components/StructuredData';
 import { ArticleInfoItem } from '@/components/article/ArticleInfoItem';
 import { ArticleRelationGraph } from '@/components/article/ArticleRelationGraph';
 import { getArticleChannelStyle } from '@/components/article/article-channel-styles';
 import { createArticleMdxComponents } from '@/components/article/mdx-components';
 import { articleMdxOptions } from '@/lib/article/mdx-options';
+import { generateArticleStructuredData } from '@/lib/seo-utils';
 import {
     estimateReadingMinutes,
     getArticleMediaLabel,
@@ -83,6 +85,27 @@ export default async function PostPage({ params }) {
     const mediaType = getArticleMediaType(articleSlug, frontmatter);
     const mediaLabel = getArticleMediaLabel(mediaType);
     const recommendations = await fetchArticleRecommendations(frontmatter, articleSlug);
+    const structuredData =
+        channelConfig && columnConfig && frontmatter.channel && frontmatter.column
+            ? generateArticleStructuredData(
+                  {
+                      slug: articleSlug,
+                      title: frontmatter.title,
+                      date: frontmatter.date,
+                      author: frontmatter.author,
+                      tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : [],
+                      excerpt: frontmatter.excerpt || frontmatter.description,
+                      coverImage: frontmatter.coverImage,
+                      channel: frontmatter.channel,
+                      column: frontmatter.column,
+                      pinned: Boolean(frontmatter.pinned),
+                  },
+                  frontmatter.channel,
+                  frontmatter.column,
+                  channelConfig,
+                  columnConfig,
+              )
+            : null;
     const InteractiveHero = mediaType === 'interactive'
         ? (await import('@/components/article/mdx-client-components')).SketchyRAGOverview
         : null;
@@ -94,6 +117,9 @@ export default async function PostPage({ params }) {
             {...(isTechChannel && { 'data-tech-page': true })}
             {...(isLifeChannel && { 'data-life-page': true })}
         >
+            {structuredData && (
+                <StructuredData data={structuredData} id="article-structured-data" />
+            )}
             {isDraftPreview && (
                 <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-full border border-[var(--channel-border)] bg-[var(--channel-card)] px-4 py-2 text-xs font-medium text-[var(--channel-ink)] shadow-md">
                     <span>Umeda 草稿预览模式（未公开发布）</span>
@@ -135,7 +161,7 @@ export default async function PostPage({ params }) {
                 </div>
             </div>
 
-            <main className="mx-auto w-[calc(100vw-2.5rem)] pb-10 pt-12 md:pb-14 md:pt-[9vh] xl:w-[75vw]">
+            <div className="mx-auto w-[calc(100vw-2.5rem)] pb-10 pt-12 md:pb-14 md:pt-[9vh] xl:w-[75vw]">
                 <div className="mx-auto article-container space-y-20 md:space-y-24 xl:space-y-[12vh]">
                     <section className="xl:min-h-[39vh]">
                         <header className="grid items-start gap-12 xl:grid-cols-12 xl:gap-x-[2.2%]">
@@ -258,7 +284,7 @@ export default async function PostPage({ params }) {
                         </aside>
                     </div>
                 </div>
-            </main>
+            </div>
         </div>
     );
 }

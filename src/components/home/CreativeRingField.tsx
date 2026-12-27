@@ -321,19 +321,49 @@ export default function CreativeRingField() {
     const scrollState = { progress: 0 };
     let frame = 0;
     let disposed = false;
+    let isStageActive = false;
     let timeline: gsap.core.Timeline | null = null;
     let visibilityTrigger: ScrollTrigger | null = null;
 
-    const render = () => {
-      if (disposed) return;
+    const stopLoop = () => {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    };
 
-      const delta = clock.getDelta();
+    const renderFrame = () => {
+      const delta = Math.min(clock.getDelta(), 0.1);
       const stage = galleryStageFromProgress(scrollState.progress);
       gallery.setVerticalOffset(stage.vertical);
       gallery.update(delta, mouse, stage.appear, stage.zoom, 1);
       gallery.render();
+    };
+
+    const render = () => {
+      if (disposed || !isStageActive || document.hidden) {
+        frame = 0;
+        return;
+      }
+
+      renderFrame();
       frame = requestAnimationFrame(render);
     };
+
+    const startLoop = () => {
+      if (disposed || !isStageActive || document.hidden || frame) return;
+      clock.getDelta();
+      render();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     gallery
       .init()
@@ -362,14 +392,36 @@ export default function CreativeRingField() {
           trigger: "body",
           start: () => getScrollDepth(1500 + CREATE_STAGE_SCROLL_OFFSET) + " top",
           end: () => getScrollDepth(1950 + CREATE_STAGE_SCROLL_OFFSET) + " top",
-          onEnter: () => gsap.to(container, { autoAlpha: 1, duration: 0.16, ease: "none" }),
-          onEnterBack: () => gsap.to(container, { autoAlpha: 1, duration: 0.16, ease: "none" }),
-          onLeave: () => gsap.to(container, { autoAlpha: 0, duration: 0.16, ease: "none" }),
-          onLeaveBack: () => gsap.to(container, { autoAlpha: 0, duration: 0.16, ease: "none" }),
+          onEnter: () => {
+            isStageActive = true;
+            gsap.to(container, { autoAlpha: 1, duration: 0.16, ease: "none" });
+            startLoop();
+          },
+          onEnterBack: () => {
+            isStageActive = true;
+            gsap.to(container, { autoAlpha: 1, duration: 0.16, ease: "none" });
+            startLoop();
+          },
+          onLeave: () => {
+            isStageActive = false;
+            gsap.to(container, { autoAlpha: 0, duration: 0.16, ease: "none" });
+            stopLoop();
+          },
+          onLeaveBack: () => {
+            isStageActive = false;
+            gsap.to(container, { autoAlpha: 0, duration: 0.16, ease: "none" });
+            stopLoop();
+          },
           invalidateOnRefresh: true,
         });
 
-        render();
+        // 仅渲染一次初始帧；进入 Creative 视口区间后才启动持续渲染循环
+        renderFrame();
+        if (visibilityTrigger.isActive) {
+          isStageActive = true;
+          gsap.set(container, { autoAlpha: 1 });
+          startLoop();
+        }
       })
       .catch((error) => {
         console.error(
@@ -396,12 +448,15 @@ export default function CreativeRingField() {
 
     return () => {
       disposed = true;
+      isStageActive = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(frame);
+      stopLoop();
       timeline?.kill();
       visibilityTrigger?.kill();
       gallery.dispose();
+      renderer.forceContextLoss();
       renderer.dispose();
       renderer.domElement.remove();
     };

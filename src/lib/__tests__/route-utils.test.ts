@@ -47,9 +47,15 @@ describe("validateChannelColumn", () => {
     expect(result).toBeNull();
   });
 
-  it("验证 finance 频道", () => {
-    const result = validateChannelColumn("finance", "finance");
+  it("验证 creative 频道专栏", () => {
+    const result = validateChannelColumn("creative", "design");
     expect(result).not.toBeNull();
-    expect(result!.channelConfig.name).toBe("金融");
+    expect(result!.channelConfig.name).toBe("创意");
+    expect(result!.columnConfig.name).toBe("设计美学");
+  });
+
+  it("finance 频道当前无专栏时返回 null", () => {
+    const result = validateChannelColumn("finance", "finance");
+    expect(result).toBeNull();
   });
 });

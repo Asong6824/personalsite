@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function LifeBookshelfPage() {
   return (
-    <main className="min-h-screen bg-site-zinc-900 text-site-stone-50" data-life-bookshelf-page>
+    <div className="min-h-screen bg-site-zinc-900 text-site-stone-50" data-life-bookshelf-page>
       <div className="h-20 bg-site-canvas" aria-hidden="true" />
       <Suspense fallback={null}>
         <LifeBookshelfExperience />
       </Suspense>
-    </main>
+    </div>
   );
 }

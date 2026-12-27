@@ -381,7 +381,7 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
       stencil: false,
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
@@ -392,16 +392,6 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.01);
     dirLight.color.setHSL(0.1, 1, 0.95);
     dirLight.position.set(1, 1.75, 0).multiplyScalar(30);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.width = 2048;
-    dirLight.shadow.mapSize.height = 2048;
-    const shD = 50;
-    dirLight.shadow.camera.left = -shD;
-    dirLight.shadow.camera.right = shD;
-    dirLight.shadow.camera.top = shD;
-    dirLight.shadow.camera.bottom = -shD;
-    dirLight.shadow.camera.far = 3500;
-    dirLight.shadow.bias = -0.0001;
     scene.add(dirLight);
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
@@ -409,8 +399,11 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
 
     // 3. Load Environment Maps and Setup Glass Materials
     const textureLoader = new THREE.TextureLoader();
-    let hdri1: THREE.Texture;
-    let glass: THREE.MeshPhysicalMaterial;
+    let hdri1: THREE.Texture | null = null;
+    let bgTex: THREE.Texture | null = null;
+    let glass: THREE.MeshPhysicalMaterial | null = null;
+    let isDisposed = false;
+    const gsapCtx = gsap.context(() => {});
 
     const mixers: THREE.AnimationMixer[] = [];
     const rotationObjects: { mesh: THREE.Object3D; speed: number; axis: "x" | "y" | "z" }[] = [];
@@ -535,6 +528,7 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
 
     // Initial asset preloading chain
     hdri1 = textureLoader.load("/home-experience/environment/studio.webp", () => {
+      if (isDisposed || !hdri1) return;
       hdri1.mapping = THREE.EquirectangularReflectionMapping;
       hdri1.colorSpace = THREE.SRGBColorSpace;
 
@@ -551,14 +545,15 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
         envMapIntensity: 1.2,
       });
 
-      loadModels();
+      gsapCtx.add(() => loadModels());
     });
 
     const loadModels = () => {
       // 1. Cyclorama Background Plane
-      const bgTex = textureLoader.load("/home-experience/backgrounds/stage.webp");
+      bgTex = textureLoader.load("/home-experience/backgrounds/stage.webp");
       bgTex.colorSpace = THREE.SRGBColorSpace;
       glbLoader.load("/home-experience/models/background.glb", (gltf) => {
+        if (isDisposed) return;
         const bgScene = gltf.scene;
         bgScene.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
@@ -571,27 +566,29 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
         scene.add(bgScene);
 
         // Backdrop GSAP Timelines
-        const bgTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: "body",
-            start: () => getScrollDepth(0) + " top",
-            end: () => getScrollDepth(200) + " top",
-            scrub: true,
-            invalidateOnRefresh: true,
-          }
-        });
-        bgTl.fromTo(bgScene.position, { x: 4, y: -25, z: -20 }, { x: 16, y: -16, z: -20, ease: "power2.inOut" });
+        gsapCtx.add(() => {
+          const bgTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: "body",
+              start: () => getScrollDepth(0) + " top",
+              end: () => getScrollDepth(200) + " top",
+              scrub: true,
+              invalidateOnRefresh: true,
+            }
+          });
+          bgTl.fromTo(bgScene.position, { x: 4, y: -25, z: -20 }, { x: 16, y: -16, z: -20, ease: "power2.inOut" });
 
-        const bgRotTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: "body",
-            start: () => getScrollDepth(0) + " top",
-            end: () => getScrollDepth(200) + " top",
-            scrub: true,
-            invalidateOnRefresh: true,
-          }
+          const bgRotTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: "body",
+              start: () => getScrollDepth(0) + " top",
+              end: () => getScrollDepth(200) + " top",
+              scrub: true,
+              invalidateOnRefresh: true,
+            }
+          });
+          bgRotTl.fromTo(bgScene.rotation, { y: 0 }, { y: -0.87266, ease: "power2.inOut" });
         });
-        bgRotTl.fromTo(bgScene.rotation, { y: 0 }, { y: -0.87266, ease: "power2.inOut" });
       });
 
       // 2. Stage display models removed; only title SVGs remain on the camera path.
@@ -1030,79 +1027,85 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
     };
 
     // 8. Core Camera + focusTarget Scroll Timelines
-    const masterCamTimeline = gsap.timeline({
-      scrollTrigger: {
-        trigger: "body",
-        start: "top top",
-        end: () => getScrollDepth(2540 + CREATE_RING_SCROLL_OFFSET) + " top",
-        scrub: true,
-        invalidateOnRefresh: true,
-      }
-    });
-
-    const masterTargetTimeline = gsap.timeline({
-      scrollTrigger: {
-        trigger: "body",
-        start: "top top",
-        end: () => getScrollDepth(2540 + CREATE_RING_SCROLL_OFFSET) + " top",
-        scrub: true,
-        invalidateOnRefresh: true,
-      }
-    });
-
-    // Populate camera stages
-    cameraStages.forEach((stage, idx) => {
-      const fromPos = getResponsivePos(stage.from, isDesktop);
-      const toPos = getResponsivePos(stage.to, isDesktop);
-      
-      masterCamTimeline.fromTo(camera.position,
-        fromPos,
-        {
-          ...toPos,
-          ease: stage.ease,
-          immediateRender: false,
-          scrollTrigger: {
-            trigger: "body",
-            start: () => getScrollDepth(stage.scrollRange.start) + " top",
-            end: () => getScrollDepth(stage.scrollRange.end) + " top",
-            scrub: true,
-            invalidateOnRefresh: true,
-          }
+    gsapCtx.add(() => {
+      const masterCamTimeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: "body",
+          start: "top top",
+          end: () => getScrollDepth(2540 + CREATE_RING_SCROLL_OFFSET) + " top",
+          scrub: true,
+          invalidateOnRefresh: true,
         }
-      );
-    });
+      });
 
-    // Populate controls/focus target stages
-    targetStages.forEach((stage, idx) => {
-      const fromPos = getResponsivePos(stage.from, isDesktop);
-      const toPos = getResponsivePos(stage.to, isDesktop);
+      const masterTargetTimeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: "body",
+          start: "top top",
+          end: () => getScrollDepth(2540 + CREATE_RING_SCROLL_OFFSET) + " top",
+          scrub: true,
+          invalidateOnRefresh: true,
+        }
+      });
 
-      masterTargetTimeline.fromTo(lookTarget,
-        fromPos,
-        {
-          ...toPos,
-          ease: stage.ease,
-          immediateRender: false,
-          scrollTrigger: {
-            trigger: "body",
-            start: () => getScrollDepth(stage.scrollRange.start) + " top",
-            end: () => getScrollDepth(stage.scrollRange.end) + " top",
-            scrub: true,
-            invalidateOnRefresh: true,
-            onUpdate: () => {
-              camera.lookAt(lookTarget);
+      // Populate camera stages
+      cameraStages.forEach((stage) => {
+        const fromPos = getResponsivePos(stage.from, isDesktop);
+        const toPos = getResponsivePos(stage.to, isDesktop);
+        
+        masterCamTimeline.fromTo(camera.position,
+          fromPos,
+          {
+            ...toPos,
+            ease: stage.ease,
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: "body",
+              start: () => getScrollDepth(stage.scrollRange.start) + " top",
+              end: () => getScrollDepth(stage.scrollRange.end) + " top",
+              scrub: true,
+              invalidateOnRefresh: true,
             }
           }
-        }
-      );
+        );
+      });
+
+      // Populate controls/focus target stages
+      targetStages.forEach((stage) => {
+        const fromPos = getResponsivePos(stage.from, isDesktop);
+        const toPos = getResponsivePos(stage.to, isDesktop);
+
+        masterTargetTimeline.fromTo(lookTarget,
+          fromPos,
+          {
+            ...toPos,
+            ease: stage.ease,
+            immediateRender: false,
+            scrollTrigger: {
+              trigger: "body",
+              start: () => getScrollDepth(stage.scrollRange.start) + " top",
+              end: () => getScrollDepth(stage.scrollRange.end) + " top",
+              scrub: true,
+              invalidateOnRefresh: true,
+              onUpdate: () => {
+                camera.lookAt(lookTarget);
+              }
+            }
+          }
+        );
+      });
     });
 
-    // 12. Main Render Tick Loop
-    let animationFrameId: number;
+    // 12. Main Render Tick Loop (pauses when tab is hidden)
+    let animationFrameId = 0;
     const animate = () => {
+      if (isDisposed || document.hidden) {
+        animationFrameId = 0;
+        return;
+      }
       animationFrameId = requestAnimationFrame(animate);
 
-      const delta = clock.getDelta();
+      const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
       // Update GLB mixers
@@ -1134,7 +1137,26 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
       camera.lookAt(lookTarget);
       renderer.render(scene, camera);
     };
-    animate();
+
+    const startLoop = () => {
+      if (isDisposed || document.hidden || animationFrameId) return;
+      clock.getDelta();
+      animate();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (animationFrameId) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    startLoop();
 
     // 13. Window Resize Handler
     const handleResize = () => {
@@ -1149,17 +1171,20 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
     window.addEventListener("resize", handleResize);
 
     // Initial ScrollTrigger refresh delay
-    setTimeout(() => { ScrollTrigger.refresh(); }, 1000);
+    const refreshTimer = window.setTimeout(() => { ScrollTrigger.refresh(); }, 1000);
 
     // 14. Cleanup function on component unmount
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      isDisposed = true;
+      window.clearTimeout(refreshTimer);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener(CHANNEL_HOVER_EVENT, handleChannelHover);
-      // Kill ScrollTriggers and contexts
-      ScrollTrigger.getAll().forEach((t) => t.kill());
-      
-      // Dispose materials/geometries recursively
+      // Revert only this component's GSAP timelines and ScrollTriggers
+      gsapCtx.revert();
+
+      // Dispose materials/geometries/textures recursively
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           if (obj.geometry) obj.geometry.dispose();
@@ -1172,6 +1197,11 @@ export default function HomeExperienceClient({ recentPosts = [], columnPostCount
           }
         }
       });
+
+      hdri1?.dispose();
+      bgTex?.dispose();
+      glass?.dispose();
+      dracoLoader.dispose();
 
       if (renderer) {
         renderer.forceContextLoss();

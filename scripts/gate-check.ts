@@ -25,7 +25,11 @@ interface CheckResult {
 
 const checks: CheckResult[] = [];
 
-function runCheck(name: string, command: string): CheckResult {
+function runCheck(
+  name: string,
+  command: string,
+  extraEnv?: Record<string, string>,
+): CheckResult {
   console.log(`\n🔍 ${name}...`);
   const start = Date.now();
   try {
@@ -33,6 +37,7 @@ function runCheck(name: string, command: string): CheckResult {
       encoding: "utf-8",
       stdio: "pipe",
       cwd: process.cwd(),
+      env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
     });
     const duration = Date.now() - start;
     console.log(`  ✅ ${name} 通过 (${duration}ms)`);
@@ -107,8 +112,8 @@ async function main() {
   checks.push(runCheck("内容关系验证", "npx tsx scripts/validate-content-graph.ts"));
 
   // 5. Next.js 构建
-  // 注意：构建是最慢的，放在最后
-  checks.push(runCheck("Next.js 构建", "npx next build"));
+  // 注意：构建是最慢的，放在最后；强制 NODE_ENV=production 避免受本地环境变量干扰
+  checks.push(runCheck("Next.js 构建", "npx next build", { NODE_ENV: "production" }));
 
   printSummary();
 }

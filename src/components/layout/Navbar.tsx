@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useMotionValueEvent } from 'framer-motion';
-import { HamburgerMenuIcon, Cross1Icon } from '@radix-ui/react-icons';
+import { Menu, X } from 'lucide-react';
 import { NAV_LINKS } from './navLinks';
 
 const NAVBAR_LINKS = NAV_LINKS.filter((linkItem) => linkItem.href !== '/');
@@ -162,9 +162,9 @@ const Navbar = () => {
                             >
                                 <span className="sr-only">Open main menu</span>
                                 {isMobileMenuOpen ? (
-                                    <Cross1Icon className="block h-6 w-6" aria-hidden="true" />
+                                    <X className="block h-6 w-6" aria-hidden="true" />
                                 ) : (
-                                    <HamburgerMenuIcon className="block h-6 w-6" aria-hidden="true" />
+                                    <Menu className="block h-6 w-6" aria-hidden="true" />
                                 )}
                             </button>
                         </div>

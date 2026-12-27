@@ -104,7 +104,7 @@ export default function FinanceChannelClient() {
             />
 
             {/* Main Content Layer */}
-            <main className={`relative z-10 transition-opacity duration-500 ${config.fullCanvas ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
+            <div className={`relative z-10 transition-opacity duration-500 ${config.fullCanvas ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                 <TempoHero
                     title={channelConfig.name}
                     subtitle="Channel"
@@ -118,7 +118,7 @@ export default function FinanceChannelClient() {
                     <p>Press [SPACEBAR] to randomize theme</p>
                     <p className="mt-2">© 2024 Personal Site. All rights reserved.</p>
                 </footer>
-            </main>
+            </div>
 
             {/* Debug / Controls */}
             <DebugPanel

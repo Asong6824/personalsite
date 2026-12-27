@@ -5,6 +5,20 @@ import rough from "roughjs";
 import { useSketchySvg } from "./SketchySvg";
 import { appendRoughElements, mergeOptions } from "./utils";
 
+const LXGW_WENKAI_LINK_ID = "lxgw-wenkai-gb-web-stylesheet";
+const LXGW_WENKAI_STYLESHEET_URL =
+  "https://cdn.jsdelivr.net/npm/lxgw-wenkai-gb-web@1.3.0/style.css";
+
+function ensureWenKaiStylesheet() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById(LXGW_WENKAI_LINK_ID)) return;
+  const link = document.createElement("link");
+  link.id = LXGW_WENKAI_LINK_ID;
+  link.rel = "stylesheet";
+  link.href = LXGW_WENKAI_STYLESHEET_URL;
+  document.head.appendChild(link);
+}
+
 export function SketchyText({
   x,
   y,
@@ -33,6 +47,10 @@ export function SketchyText({
   const groupRef = useRef(null);
   const { svgRef, options: defaultOptions } = useSketchySvg();
   const [isHovered, setIsHovered] = useState(false);
+
+  useEffect(() => {
+    ensureWenKaiStylesheet();
+  }, []);
 
   useEffect(() => {
     if (!svgRef?.current || !groupRef.current) return;

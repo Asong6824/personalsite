@@ -1,6 +1,12 @@
+import type { Metadata } from 'next';
 import { CreativeInfiniteCanvas } from '@/components/creative/CreativeInfiniteCanvas';
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import { fetchPostsByChannel } from '@/lib/blog-source';
+
+export const metadata: Metadata = {
+    title: '创意频道',
+    description: CHANNELS_CONFIG.creative.description,
+};
 
 export default async function CreativePage() {
     const posts = await fetchPostsByChannel('creative');

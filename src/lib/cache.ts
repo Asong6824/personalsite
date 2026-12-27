@@ -125,8 +125,12 @@ export function cleanupCache() {
   postCache.cleanup();
 }
 
-if (process.env.NODE_ENV === "development") {
-  setInterval(() => {
+const globalForCache = globalThis as typeof globalThis & {
+  __postCacheCleanupTimer?: ReturnType<typeof setInterval>;
+};
+
+if (process.env.NODE_ENV === "development" && !globalForCache.__postCacheCleanupTimer) {
+  globalForCache.__postCacheCleanupTimer = setInterval(() => {
     cleanupCache();
   }, 60000);
 }

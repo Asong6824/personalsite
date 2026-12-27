@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function FinanceChannelPage() {
     return (
-        <main
+        <div
             className="flex min-h-[calc(100svh-5rem)] items-center justify-center px-6 py-24 text-center"
             style={{ backgroundColor: SITE_WARM_BACKGROUND }}
         >
@@ -24,6 +24,6 @@ export default function FinanceChannelPage() {
                 <div className="mx-auto my-8 h-px w-16 bg-site-neutral-300" />
                 <p className="text-base leading-7 text-site-neutral-500">暂无内容</p>
             </div>
-        </main>
+        </div>
     );
 }

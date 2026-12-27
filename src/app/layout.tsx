@@ -1,11 +1,12 @@
-// src/app/layout.js
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Newsreader, Noto_Serif_SC } from 'next/font/google';
-import Navbar from '@/components/layout/Navbar'; // 确保路径正确
+import Navbar from '@/components/layout/Navbar';
 import PerformanceMonitor from '@/components/debug/PerformanceMonitor';
 import RouteTransitionFeedback from '@/components/layout/RouteTransitionFeedback';
+import { SITE_CONFIG } from '@/lib/seo-utils';
 import { SITE_WARM_BACKGROUND } from '@/lib/site-theme';
-import './globals.css'; // 您的全局样式
+import './globals.css';
 
 const inter = Inter({
     subsets: ['latin'],
@@ -35,9 +36,13 @@ const notoSerifSc = Noto_Serif_SC({
     preload: false,
 });
 
-export const metadata = {
-    title: '大盈若冲',
-    description: '阿松个人主页',
+export const metadata: Metadata = {
+    metadataBase: new URL(SITE_CONFIG.url),
+    title: {
+        default: '大盈若冲',
+        template: '%s | 大盈若冲',
+    },
+    description: SITE_CONFIG.description,
     icons: {
         icon: [
             {
@@ -50,7 +55,7 @@ export const metadata = {
     },
 };
 
-export default function RootLayout({ children }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
     return (
         <html
             lang="zh-CN"

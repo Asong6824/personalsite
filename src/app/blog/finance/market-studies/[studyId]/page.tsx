@@ -27,8 +27,8 @@ export default async function MarketStudyPage({ params }: { params: Promise<{ st
   const study = await getMarketStudy(studyId);
   if (!study) notFound();
   return (
-    <main className="min-h-screen" style={{ backgroundColor: SITE_WARM_BACKGROUND }}>
+    <div className="min-h-screen" style={{ backgroundColor: SITE_WARM_BACKGROUND }}>
       <MarketStudySection study={study} />
-    </main>
+    </div>
   );
 }

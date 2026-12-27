@@ -26,11 +26,11 @@ export default async function HomePage() {
     }, {} as Record<string, number>);
 
     return (
-        <main
+        <div
             className="min-h-screen w-full text-site-slate-900 overflow-x-hidden"
             style={{ backgroundColor: SITE_WARM_BACKGROUND }}
         >
             <HomeExperienceClient recentPosts={recentPosts} columnPostCounts={columnPostCounts} />
-        </main>
+        </div>
     );
 }

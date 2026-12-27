@@ -9,19 +9,24 @@ interface SiteConfig {
 }
 
 const SITE_CONFIG: SiteConfig = {
-  name: "阿松的个人网站",
-  description: "阿松的个人博客，分享技术、生活和理财心得",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  name: "大盈若冲",
+  description: "阿松的个人主页：技术、创作、生活与投资记录。",
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
   author: {
     name: "阿松",
-    email: "contact@example.com",
-    url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    email: "",
+    url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, ""),
   },
   social: {
     twitter: "@asong",
     github: "https://github.com/asong",
   },
 };
+
+function buildArticleUrl(slug: string): string {
+  const normalizedSlug = slug.replace(/^\/+/, "");
+  return `${SITE_CONFIG.url}/blog/${normalizedSlug}`;
+}
 
 interface ListItemElement {
   "@type": "ListItem";
@@ -149,7 +154,7 @@ export function generateColumnStructuredData(
           "@type": "Article",
           name: post.title,
           description: post.excerpt,
-          url: `${SITE_CONFIG.url}/blog/${channelKey}/${columnKey}/${post.slug}`,
+          url: buildArticleUrl(post.slug),
           datePublished: post.date,
           author: {
             "@type": "Person",
@@ -183,7 +188,7 @@ export function generateArticleStructuredData(
   channelConfig: ChannelConfig,
   columnConfig: ColumnConfig
 ) {
-  const articleUrl = `${SITE_CONFIG.url}/blog/${channelKey}/${columnKey}/${post.slug}`;
+  const articleUrl = buildArticleUrl(post.slug);
   return {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -367,10 +372,28 @@ export function generateSitemapData(
     });
   });
 
-  posts.forEach((post) => {
+  const staticRoutes: Array<{ path: string; changeFrequency: "daily" | "weekly" | "monthly"; priority: number }> = [
+    { path: "/blog/columns", changeFrequency: "weekly", priority: 0.7 },
+    { path: "/blog/life/bookshelf", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/blog/life/sketchbook", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/blog/life/japan/stamps", changeFrequency: "monthly", priority: 0.7 },
+  ];
+
+  staticRoutes.forEach(({ path, changeFrequency, priority }) => {
     urls.push({
-      url: `${SITE_CONFIG.url}/blog/${post.slug}`,
-      lastModified: new Date(post.date),
+      url: `${SITE_CONFIG.url}${path}`,
+      lastModified: new Date(),
+      changeFrequency,
+      priority,
+    });
+  });
+
+  posts.forEach((post) => {
+    const parsedDate = post.date ? new Date(post.date) : new Date();
+    const lastModified = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+    urls.push({
+      url: buildArticleUrl(post.slug),
+      lastModified,
       changeFrequency: "monthly",
       priority: 0.6,
     });

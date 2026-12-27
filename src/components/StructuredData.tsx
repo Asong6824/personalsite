@@ -1,38 +1,32 @@
-// src/components/StructuredData.jsx
-// 结构化数据组件，用于注入JSON-LD到页面头部
+// 结构化数据组件，在服务端直接输出 JSON-LD 脚本供搜索引擎解析
 
-import Script from 'next/script';
+interface StructuredDataProps {
+  data: unknown;
+  id?: string;
+}
 
-/**
- * 结构化数据组件
- * @param {Object} props - 组件属性
- * @param {Object} props.data - 结构化数据对象
- * @param {string} props.id - 脚本标签ID（可选）
- * @returns {JSX.Element} Script组件
- */
-export default function StructuredData({ data, id }) {
-  if (!data || typeof data !== 'object') {
+export default function StructuredData({ data, id }: StructuredDataProps) {
+  if (!data || typeof data !== "object") {
     return null;
   }
 
+  // 转义 '<' 防止 JSON 中意外出现 </script> 闭合标签
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+
   return (
-    <Script
-      id={id || 'structured-data'}
+    <script
+      id={id || "structured-data"}
       type="application/ld+json"
-      dangerouslySetInnerHTML={{
-        __html: JSON.stringify(data, null, 0),
-      }}
+      dangerouslySetInnerHTML={{ __html: json }}
     />
   );
 }
 
-/**
- * 多个结构化数据组件
- * @param {Object} props - 组件属性
- * @param {Array} props.dataList - 结构化数据对象数组
- * @returns {JSX.Element} 多个Script组件
- */
-export function MultipleStructuredData({ dataList }) {
+interface MultipleStructuredDataProps {
+  dataList: unknown[];
+}
+
+export function MultipleStructuredData({ dataList }: MultipleStructuredDataProps) {
   if (!Array.isArray(dataList) || dataList.length === 0) {
     return null;
   }

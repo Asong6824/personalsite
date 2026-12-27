@@ -39,12 +39,12 @@ export function generateColumnMetadata(
   const channelConfig = CHANNELS_CONFIG[channelKey as keyof typeof CHANNELS_CONFIG];
   const columnConfig = channelConfig?.columns?.[columnSlug];
   if (!columnConfig) {
-    return { title: "专栏未找到 | 阿松的个人网站" };
+    return { title: "专栏未找到" };
   }
-  const url = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/blog/${channelKey}/${columnSlug}`;
+  const url = `${(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "")}/blog/${channelKey}/${columnSlug}`;
   const tags = [channelConfig.name, columnConfig.name, "博客", "文章"];
   return generateEnhancedMetadata({
-    title: `${columnConfig.name} | ${channelConfig.name} | 阿松的个人网站`,
+    title: `${columnConfig.name} | ${channelConfig.name}`,
     description: columnConfig.description,
     url,
     tags,
@@ -59,7 +59,7 @@ export function generatePostMetadata(
   columnSlug?: string
 ) {
   if (!post) {
-    return { title: "文章未找到 | 阿松的个人网站" };
+    return { title: "文章未找到" };
   }
   const channelConfig = channelKey
     ? CHANNELS_CONFIG[channelKey as keyof typeof CHANNELS_CONFIG]
@@ -71,10 +71,9 @@ export function generatePostMetadata(
   const date = post.date;
   const author = post.author;
   const tagsArr = post.tags || [];
-  const url =
-    channelKey && columnSlug
-      ? `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/blog/${channelKey}/${columnSlug}/${post.slug}`
-      : `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/blog/${post.slug}`;
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const normalizedSlug = post.slug.replace(/^\/+/, "");
+  const url = `${baseUrl}/blog/${normalizedSlug}`;
   const tags = [
     ...(tagsArr || []),
     ...(channelConfig ? [channelConfig.name] : []),
@@ -83,7 +82,7 @@ export function generatePostMetadata(
     "文章",
   ];
   return generateEnhancedMetadata({
-    title: `${title} | 阿松的个人网站`,
+    title,
     description: excerpt,
     url,
     image: coverImage,

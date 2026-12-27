@@ -1,6 +1,4 @@
-/* ===== LXGW WenKai (霞鹜文楷) — 中文手写体 ===== */
-/* GB 版本：按字符分包加载，仅下载页面中出现的文字，流量极小 */
-@import url('https://cdn.jsdelivr.net/npm/lxgw-wenkai-gb-web@latest/style.css');
+/* LXGW WenKai (霞鹜文楷) 已改为由 SketchyText 组件按需异步加载，避免阻塞全站渲染路径 */
 
 /* ===== Excalidraw Hand-Drawn Fonts ===== */
 @font-face {

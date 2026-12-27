@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BlogKnowledgeMap } from '@/components/features/BlogKnowledgeMap';
 import { CHANNELS_CONFIG } from '@/lib/channels';
 import { fetchBlogContentGraph, fetchSortedPostsData } from '@/lib/blog-source';
+import { buildKnowledgeMapLayout } from '@/lib/knowledge-map-layout';
 
 export const metadata = {
     title: '博客 | 大盈若冲',
@@ -43,6 +44,12 @@ export default async function BlogIndexPage() {
             excerpt: post.excerpt,
         }));
 
+    const knowledgeMapLayout = buildKnowledgeMapLayout(
+        knowledgeMapPosts,
+        contentGraph.trails,
+        contentGraph.relations,
+    );
+
     const channels = Object.entries(CHANNELS_CONFIG).map(([key, config]) => ({
         key,
         ...config,
@@ -51,7 +58,7 @@ export default async function BlogIndexPage() {
 
     return (
         <div className="min-h-screen bg-[var(--channel-bg)] text-[var(--channel-ink)]">
-            <main className="mx-auto w-full max-w-[1480px] px-6 pb-24 pt-32 sm:px-10 lg:px-16 lg:pb-32 lg:pt-40">
+            <div className="mx-auto w-full max-w-[1480px] px-6 pb-24 pt-32 sm:px-10 lg:px-16 lg:pb-32 lg:pt-40">
                 <header className="grid gap-8 pb-12 lg:grid-cols-12 lg:gap-8 lg:pb-14">
                     <div className="lg:col-span-4">
                         <p className="mb-5 font-mono text-xs uppercase tracking-[0.24em] text-[var(--channel-muted)]">
@@ -100,9 +107,9 @@ export default async function BlogIndexPage() {
                 </section>
 
                 <BlogKnowledgeMap
-                    posts={knowledgeMapPosts}
+                    nodes={knowledgeMapLayout.nodes}
+                    links={knowledgeMapLayout.links}
                     trails={contentGraph.trails}
-                    relations={contentGraph.relations}
                 />
 
                 <section aria-labelledby="latest-heading" className="pt-12 lg:pt-16">
@@ -134,7 +141,7 @@ export default async function BlogIndexPage() {
                         </div>
                     </div>
                 </section>
-            </main>
+            </div>
         </div>
     );
 }
